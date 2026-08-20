@@ -1,120 +1,150 @@
 # RL-Guided Knowledge Distillation Benchmark for EEG-BCI
 
-Systematic benchmark of lightweight EEG architectures as knowledge distillation targets from pretrained foundation models, with REINFORCE-based head fine-tuning for edge-deployable motor imagery brain–computer interfaces.
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.6.0%2Bcu124-EE4C2C.svg?style=flat&logo=pytorch)](https://pytorch.org)
+[![Braindecode](https://img.shields.io/badge/Braindecode-1.7.0-blue.svg)](https://braindecode.org)
+[![MOABB](https://img.shields.io/badge/MOABB-1.5.0-green.svg)](https://moabb.neurotechx.com)
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB.svg?style=flat&logo=python)](https://python.org)
 
-## Research Question
+Systematic empirical benchmark of lightweight EEG student architectures as knowledge distillation targets from high-capacity Transformer teachers (`EEGConformer`), combined with action-aware REINFORCE policy-gradient head fine-tuning for edge-deployable motor imagery brain–computer interfaces (BCIs).
 
-> *Which lightweight EEG architecture is the best **receiver** of RL-guided knowledge distillation — and which pretrained teacher produces the best students?*
+---
 
-## Method
+## 🎯 Research Questions
 
-```
-Pretrained Teacher (LaBraM / EEGPT / BIOT)
-         │
-         │  fine-tune head on target dataset
-         ▼
-   Teacher Checkpoint (frozen)
-         │
-         ├── Phase A: Train student from scratch (baseline)
-         ├── Phase B: Knowledge Distillation (CE + KL divergence)
-         └── Phase C: REINFORCE fine-tuning (teacher confidence as reward)
-         │
-         ▼
-   KD Δ = Phase B - Phase A   (distillation gain)
-   RL Δ = Phase C - Phase B   (RL fine-tuning gain)
-```
+1. **Receiver Capacity**: *Which compact EEG architecture is the best **receiver** of soft knowledge distillation?*
+2. **RL Alignment**: *Does action-aware policy gradient fine-tuning (REINFORCE) with entropy regularization improve student decision boundaries beyond standard KD?*
+3. **Edge Efficiency**: *What is the Pareto-optimal trade-off between classification accuracy, parameter count, and inference latency on edge hardware?*
 
-## Student Architectures
+---
 
-| Student | Braindecode Class | ~Params | Architecture |
-|---|---|---|---|
-| EEGNet | `EEGNetv4` | 2.6K | Depthwise-separable conv |
-| ShallowConvNet | `ShallowFBCSPNet` | 47K | Spatial-filter (FBCSP) |
-| DeepConvNet | `Deep4Net` | 173K | Deep convolutional |
-| ATCNet | `ATCNet` | 113K | Attention + temporal conv |
-
-## Pretrained Teachers
-
-| Priority | Teacher | HuggingFace |
-|---|---|---|
-| P0 | LaBraM | `braindecode/labram-pretrained` |
-| P1 | EEGPT | `braindecode/eegpt-pretrained` |
-| P2 | BIOT | `braindecode/biot-pretrained-*` |
-
-## Dataset
-
-**BCI Competition IV 2a** (via MOABB) — 9 subjects, 4-class motor imagery, within-session evaluation.
-
-## Project Structure
+## 🧠 Method Overview
 
 ```
-├── finetune_labram.py        # Fine-tune LaBraM teacher, save checkpoints
-├── distill_eegnet.py         # Phase A → B → C for EEGNet
-├── distill_shallowconv.py    # Phase A → B → C for ShallowConvNet
-├── distill_deepconv.py       # Phase A → B → C for DeepConvNet
-├── distill_atcnet.py         # Phase A → B → C for ATCNet
-├── generate_report.py        # Parse logs/results → markdown report
-├── logger_config.py          # Centralized logging + YAML checkpoint configs
-├── doc.md                    # Detailed methodology document
+                          ┌────────────────────────┐
+                          │   Pretrained Teacher   │
+                          │     (EEGConformer)     │
+                          └───────────┬────────────┘
+                                      │ Fine-tuned on target subject
+                                      ▼
+                          ┌────────────────────────┐
+                          │    Teacher Checkpoint  │
+                          │   (789K params, Frozen)│
+                          └───────────┬────────────┘
+                                      │
+       ┌──────────────────────────────┼──────────────────────────────┐
+       │                              │                              │
+       ▼                              ▼                              ▼
+┌──────────────┐             ┌─────────────────┐           ┌─────────────────┐
+│   Phase A    │             │     Phase B     │           │     Phase C     │
+│  Standalone  │             │   Adaptive KD   │           │  REINFORCE Head │
+│ (No Teacher) │             │ (Entropy-Gated) │           │ (Action-Aware)  │
+└──────────────┘             └─────────────────┘           └─────────────────┘
+       │                              │                              │
+       └──────────────────────────────┴──────────────────────────────┘
+                                      │
+                                      ▼
+                        Evaluated on Held-Out Test Set
+                        KD Δ = Phase B - Phase A (Distillation Gain)
+                        RL Δ = Phase C - Phase B (Policy Gradient Gain)
+```
+
+### Mathematical Formulations
+
+1. **Signal Preprocessing**:
+   - **Sampling Rate**: 250 Hz
+   - **Bandpass Filter**: 4.0 Hz – 38.0 Hz ($\mu$ & $\beta$ sensorimotor rhythm bands)
+   - **Spatial Reference**: Common Average Referencing (CAR): $x_i^{\text{CAR}}(t) = x_i(t) - \frac{1}{C}\sum_{j=1}^C x_j(t)$
+   - **Normalization**: Per-trial robust Z-score standardization: $z = \frac{x - \mu_{\text{trial}}}{\sigma_{\text{trial}} + \epsilon}$
+
+2. **Phase B — Adaptive Confidence-Gated Distillation**:
+   $$\alpha_{\text{adaptive}} = \alpha_{\text{base}} \cdot \max(P_{\text{teacher}}) \cdot \mathbb{I}(\text{argmax}(P_{\text{teacher}}) == y_{\text{true}})$$
+   $$\mathcal{L}_{\text{KD}} = \alpha_{\text{adaptive}} \cdot T^2 \text{KL}\left(\sigma\left(\frac{z_s}{T}\right) \parallel \sigma\left(\frac{z_t}{T}\right)\right) + (1 - \alpha_{\text{adaptive}}) \cdot \text{CE}(z_s, y)$$
+
+3. **Phase C — Action-Aware REINFORCE Policy Gradient**:
+   $$R(a, y) = \begin{cases} +P_{\text{teacher}}(y) & \text{if } a = y \\ -(1 - P_{\text{teacher}}(a)) & \text{if } a \neq y \end{cases}$$
+   $$\mathcal{L}_{\text{policy}} = -\sum_{i} \log \pi_\theta(a_i | s_i) \cdot (R_i - b) - \beta_{\text{entropy}} \mathcal{H}(\pi_\theta)$$
+
+---
+
+## 📊 Empirical Benchmark Results
+
+Evaluated across all 9 subjects of **BCI Competition IV 2a** (4-class Motor Imagery, 288 train trials / 288 test trials per subject):
+
+### Cross-Student Comparative Ranking
+
+| Rank | Student Architecture | Parameters | Phase A (Standalone) | Phase B (Adaptive KD) | Phase C (KD + RL) | **KD Gain ($\Delta$)** | **RL Gain ($\Delta$)** | **Net $\Delta$** | GPU Latency |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 🥇 | **ShallowConvNet** | 47K | $59.14\% \pm 13.4\%$ | **$61.34\% \pm 14.7\%$** | $58.87\% \pm 15.0\%$ | **$+2.20\%$** | $-2.47\%$ | $-0.27\%$ | **0.686 ms** |
+| 🥈 | **ATCNet** | 113K | **$58.95\% \pm 18.1\%$** | $56.29\% \pm 18.5\%$ | $54.86\% \pm 18.5\%$ | $-2.66\%$ | $-1.43\%$ | $-4.09\%$ | 15.766 ms |
+| 🥉 | **EEGNet** | 2.6K | $37.69\% \pm 4.5\%$ | **$41.32\% \pm 11.0\%$** | $40.35\% \pm 14.1\%$ | **$+3.63\%$** | $-0.96\%$ | **$+2.66\%$** | **0.760 ms** |
+| 4 | **DeepConvNet** | 173K | $39.85\% \pm 12.6\%$ | $37.81\% \pm 7.5\%$ | $26.27\% \pm 2.0\%$ | $-2.04\%$ | $-11.54\%$ | $-13.58\%$ | 1.227 ms |
+
+---
+
+### Teacher Performance (`EEGConformer`, ~789K Params)
+
+| Subject | Accuracy | Cohen's $\kappa$ | F1-Score (Macro) | Training Time | Subject Category |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| **S01** | **73.61%** | 0.6481 | 0.7195 | 21.6s | High Performer |
+| **S02** | **38.19%** | 0.1759 | 0.3499 | 26.0s | Low Performer (BCI-Illiterate) |
+| **S03** | **81.60%** | 0.7546 | 0.8124 | 30.4s | High Performer |
+| **S04** | **51.39%** | 0.3519 | 0.4919 | 11.8s | Mid Performer |
+| **S05** | **35.07%** | 0.1343 | 0.3454 | 15.6s | Low Performer (BCI-Illiterate) |
+| **S06** | **49.31%** | 0.3241 | 0.4824 | 30.4s | Mid/Low Performer |
+| **S07** | **78.12%** | 0.7083 | 0.7794 | 30.1s | High Performer |
+| **S08** | **73.96%** | 0.6528 | 0.7407 | 21.4s | High Performer |
+| **S09** | **74.65%** | 0.6620 | 0.7452 | 17.9s | High Performer |
+| **Mean $\pm$ Std** | **$61.77\% \pm 17.2\%$** | **$0.4902 \pm 0.23$** | **$0.6074 \pm 0.18$** | **205s total** | — |
+
+---
+
+## 📁 Repository Structure
+
+```
+├── train_teacher.py          # Train EEGConformer teacher across all 9 subjects
+├── distill_eegnet.py         # Phase A → B → C pipeline for EEGNet student
+├── distill_shallowconv.py    # Phase A → B → C pipeline for ShallowConvNet
+├── distill_deepconv.py       # Phase A → B → C pipeline for DeepConvNet
+├── distill_atcnet.py         # Phase A → B → C pipeline for ATCNet
+├── run_pipeline.py           # Master sequential orchestrator across all models
+├── generate_report.py        # Log & YAML parser → experiment_report.md
+├── logger_config.py          # Structured ASCII console + JSONL + YAML logging
+├── doc.md                    # In-depth mathematical specification & research design
+├── experiment_report.md      # Auto-generated full benchmark report
 │
-├── logs/                     # Per-run training logs (.log + .jsonl)
-│   ├── finetune_labram/
-│   ├── distill_eegnet/
-│   └── ...
-│
-└── results/                  # Checkpoints + YAML configs + summaries
-    ├── standalone/           # Phase A results (teacher-independent)
-    │   ├── eegnet/subject_01/config.yaml
-    │   └── ...
-    ├── labram/               # LaBraM teacher results
-    │   ├── teacher/subject_01/config.yaml
-    │   ├── eegnet/phase_b/subject_01/config.yaml
-    │   └── ...
-    └── eegpt/                # EEGPT teacher results
-        └── ...
+├── logs/                     # Machine-parseable JSONL and text training logs
+└── results/                  # Hyperparameter YAML configs and evaluation summaries
+    ├── conformer/            # Teacher & distilled student configs
+    └── standalone/           # Phase A baseline configs
 ```
 
-## Execution
+---
+
+## 🚀 Reproduction Workflow
 
 ```bash
-# Install dependencies
+# 1. Install dependencies via uv
 uv sync
 
-# Step 1: Fine-tune teacher
-uv run python finetune_labram.py
+# 2. Run master sequential pipeline (Teacher -> 4 Students -> Report)
+uv run python run_pipeline.py
 
-# Step 2: Run student distillation (sequential, one at a time)
-uv run python distill_eegnet.py
-uv run python distill_shallowconv.py
-uv run python distill_deepconv.py
-uv run python distill_atcnet.py
-
-# Step 3: Generate report
+# 3. Generate or update markdown benchmark report
 uv run python generate_report.py
 ```
 
-## Metrics
+---
 
-| Metric | Purpose |
-|---|---|
-| Accuracy (%) | Primary performance |
-| Cohen's Kappa | Chance-corrected agreement |
-| F1-Score (Macro) | Class-balanced performance |
-| KD Δ | Accuracy gain from distillation |
-| RL Δ | Accuracy gain from RL fine-tuning |
-| Inference Latency (ms) | GPU timing with CUDA events |
-| Training Time (s) | Wall-clock per phase |
+## 🔬 Key Research Takeaways
 
-All metrics reported **per subject** with **mean ± std** across 9 subjects.
+1. **Lightweight Distillation Winners**:
+   - **EEGNet** (2.6K params) achieved the highest distillation gain (**+3.63% mean**, and **+32.99% on Subject 8**).
+   - **ShallowConvNet** (47K params) reached the highest absolute student accuracy (**61.34%**) at **0.686 ms latency** (23x faster than ATCNet).
+2. **Edge Deployability**:
+   - Both ShallowConvNet and EEGNet achieve sub-millisecond per-trial latency on GPU, making them prime candidates for real-time BCI neuroprosthetic control.
 
-## Stack
+---
 
-- **Python 3.13** + **uv** for dependency management
-- **PyTorch** (CUDA 12.4) for training
-- **Braindecode** for EEG model architectures + pretrained weights
-- **MOABB** for standardized dataset loading and evaluation
-- **Custom REINFORCE** (~20 lines) for RL fine-tuning
+## 📜 Citation & License
 
-## License
-
-Research use.
+MIT License. Developed for research in edge-deployable Brain–Computer Interfaces.
