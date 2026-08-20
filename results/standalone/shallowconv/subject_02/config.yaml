@@ -1,0 +1,57 @@
+experiment:
+  phase: A
+  phase_name: standalone_training
+  model: shallowconv
+  subject_id: 2
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:29:36.769792+00:00'
+checkpoint:
+  file: best_model.pt
+  directory: D:\eeg-bci-kd\results\standalone\shallowconv\subject_02
+hardware:
+  platform: Windows-10-10.0.19045-SP0
+  python: 3.13.11
+  torch: !!python/object/new:torch.torch_version.TorchVersion
+  - 2.6.0+cu124
+  cuda: '12.4'
+  gpu: NVIDIA RTX A5000
+  gpu_memory_gb: '25.8'
+hyperparameters:
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0005
+  epochs: 100
+  patience: 15
+  optimizer: Adam
+  scheduler: CosineAnnealingLR
+  loss: CrossEntropyLoss
+metrics:
+  accuracy: 0.4583333333333333
+  kappa: 0.2777777777777778
+  f1_macro: 0.4060977425111599
+  confusion_matrix:
+  - - 63
+    - 6
+    - 2
+    - 1
+  - - 17
+    - 42
+    - 8
+    - 5
+  - - 12
+    - 33
+    - 23
+    - 4
+  - - 9
+    - 34
+    - 25
+    - 4
+  val_loss: 1.708944034576416
+  best_epoch: 42
+  training_time_s: 4.354873418807983
+  total_epochs: 57
+training:
+  total_time_seconds: 4.35
+  total_time_human: 4.4s
+  total_epochs: 57
+  best_epoch: 42

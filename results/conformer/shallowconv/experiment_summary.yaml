@@ -1,0 +1,41 @@
+experiment:
+  teacher: conformer
+  student: shallowconv
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:32:06.543753+00:00'
+phases:
+  phase_A:
+    accuracy:
+      mean: 0.5914351851851852
+      std: 0.13444870095802494
+    kappa:
+      mean: 0.45524691358024694
+      std: 0.1792649346106999
+    n_subjects: 9
+  phase_B:
+    accuracy:
+      mean: 0.6134259259259259
+      std: 0.1467125173841743
+    kappa:
+      mean: 0.48456790123456783
+      std: 0.1956166898455657
+    n_subjects: 9
+  phase_C:
+    accuracy:
+      mean: 0.5887345679012346
+      std: 0.14989307237702476
+    kappa:
+      mean: 0.45164609053497945
+      std: 0.19985742983603302
+    n_subjects: 9
+deltas:
+  kd_delta:
+    accuracy:
+      mean: 0.021990740740740738
+      std: 0.05598790102985104
+    description: KD Acc - Standalone Acc
+  rl_delta:
+    accuracy:
+      mean: -0.02469135802469137
+      std: 0.013738035350898806
+    description: KD+RL Acc - KD Acc

@@ -1,0 +1,60 @@
+experiment:
+  phase: B
+  phase_name: knowledge_distillation
+  model: shallowconv
+  subject_id: 6
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:31:01.669515+00:00'
+  teacher: conformer
+checkpoint:
+  file: best_model.pt
+  directory: D:\eeg-bci-kd\results\conformer\shallowconv\phase_b\subject_06
+hardware:
+  platform: Windows-10-10.0.19045-SP0
+  python: 3.13.11
+  torch: !!python/object/new:torch.torch_version.TorchVersion
+  - 2.6.0+cu124
+  cuda: '12.4'
+  gpu: NVIDIA RTX A5000
+  gpu_memory_gb: '25.8'
+hyperparameters:
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0005
+  epochs: 100
+  patience: 15
+  temperature: 4.0
+  alpha: 0.7
+  optimizer: Adam
+  scheduler: CosineAnnealingLR
+  loss: CE + KL_div
+metrics:
+  accuracy: 0.4618055555555556
+  kappa: 0.28240740740740744
+  f1_macro: 0.4528691417278374
+  confusion_matrix:
+  - - 34
+    - 19
+    - 6
+    - 13
+  - - 6
+    - 51
+    - 14
+    - 1
+  - - 11
+    - 35
+    - 24
+    - 2
+  - - 15
+    - 21
+    - 12
+    - 24
+  val_loss: 1.7640596389770509
+  best_epoch: 45
+  training_time_s: 6.342811346054077
+  total_epochs: 60
+training:
+  total_time_seconds: 6.34
+  total_time_human: 6.3s
+  total_epochs: 60
+  best_epoch: 45

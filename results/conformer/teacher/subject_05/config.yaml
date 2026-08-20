@@ -1,0 +1,61 @@
+experiment:
+  phase: teacher
+  phase_name: teacher_finetuning
+  model: conformer
+  subject_id: 5
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:22:19.029390+00:00'
+  teacher: conformer
+checkpoint:
+  file: best_model.pt
+  directory: D:\eeg-bci-kd\results\conformer\teacher\subject_05
+hardware:
+  platform: Windows-10-10.0.19045-SP0
+  python: 3.13.11
+  torch: !!python/object/new:torch.torch_version.TorchVersion
+  - 2.6.0+cu124
+  cuda: '12.4'
+  gpu: NVIDIA RTX A5000
+  gpu_memory_gb: '25.8'
+hyperparameters:
+  lr: 0.0005
+  weight_decay: 0.0001
+  batch_size: 64
+  epochs: 100
+  patience: 20
+  sfreq: 250
+  l_freq: 4.0
+  h_freq: 38.0
+  optimizer: AdamW
+  scheduler: CosineAnnealingLR
+  loss: CrossEntropyLoss
+metrics:
+  accuracy: 0.3506944444444444
+  kappa: 0.1342592592592593
+  f1_macro: 0.3453866279982668
+  confusion_matrix:
+  - - 16
+    - 26
+    - 14
+    - 16
+  - - 14
+    - 32
+    - 12
+    - 14
+  - - 8
+    - 24
+    - 23
+    - 17
+  - - 12
+    - 13
+    - 17
+    - 30
+  val_loss: 1.7706981897354126
+  best_epoch: 33
+  training_time_s: 15.590367794036865
+  total_epochs: 53
+training:
+  total_time_seconds: 15.59
+  total_time_human: 15.6s
+  total_epochs: 53
+  best_epoch: 33

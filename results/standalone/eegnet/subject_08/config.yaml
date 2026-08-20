@@ -1,0 +1,57 @@
+experiment:
+  phase: A
+  phase_name: standalone_training
+  model: eegnet
+  subject_id: 8
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:28:24.839329+00:00'
+checkpoint:
+  file: best_model.pt
+  directory: D:\eeg-bci-kd\results\standalone\eegnet\subject_08
+hardware:
+  platform: Windows-10-10.0.19045-SP0
+  python: 3.13.11
+  torch: !!python/object/new:torch.torch_version.TorchVersion
+  - 2.6.0+cu124
+  cuda: '12.4'
+  gpu: NVIDIA RTX A5000
+  gpu_memory_gb: '25.8'
+hyperparameters:
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0005
+  epochs: 100
+  patience: 15
+  optimizer: Adam
+  scheduler: CosineAnnealingLR
+  loss: CrossEntropyLoss
+metrics:
+  accuracy: 0.3611111111111111
+  kappa: 0.14814814814814814
+  f1_macro: 0.35991612554112556
+  confusion_matrix:
+  - - 34
+    - 16
+    - 9
+    - 13
+  - - 37
+    - 27
+    - 7
+    - 1
+  - - 32
+    - 25
+    - 12
+    - 3
+  - - 17
+    - 14
+    - 10
+    - 31
+  val_loss: 1.347007155418396
+  best_epoch: 11
+  training_time_s: 2.4326131343841553
+  total_epochs: 26
+training:
+  total_time_seconds: 2.43
+  total_time_human: 2.4s
+  total_epochs: 26
+  best_epoch: 11

@@ -1,0 +1,52 @@
+experiment:
+  phase: C
+  phase_name: kd_rl_finetuning
+  model: eegnet
+  subject_id: 2
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:27:00.996770+00:00'
+  teacher: conformer
+checkpoint:
+  file: best_model.pt
+  directory: D:\eeg-bci-kd\results\conformer\eegnet\phase_c\subject_02
+hardware:
+  platform: Windows-10-10.0.19045-SP0
+  python: 3.13.11
+  torch: !!python/object/new:torch.torch_version.TorchVersion
+  - 2.6.0+cu124
+  cuda: '12.4'
+  gpu: NVIDIA RTX A5000
+  gpu_memory_gb: '25.8'
+hyperparameters:
+  batch_size: 32
+  lr: 0.0001
+  epochs: 30
+  baseline_momentum: 0.9
+metrics:
+  accuracy: 0.3194444444444444
+  kappa: 0.09259259259259256
+  f1_macro: 0.30821318303968975
+  confusion_matrix:
+  - - 28
+    - 26
+    - 10
+    - 8
+  - - 19
+    - 31
+    - 10
+    - 12
+  - - 28
+    - 22
+    - 9
+    - 13
+  - - 22
+    - 23
+    - 3
+    - 24
+  val_loss: 1.5905469417572022
+  training_time_s: 4.53918719291687
+  total_epochs: 30
+training:
+  total_time_seconds: 4.54
+  total_time_human: 4.5s
+  total_epochs: 30

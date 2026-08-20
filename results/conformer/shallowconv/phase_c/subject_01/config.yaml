@@ -1,0 +1,52 @@
+experiment:
+  phase: C
+  phase_name: kd_rl_finetuning
+  model: shallowconv
+  subject_id: 1
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:29:28.146921+00:00'
+  teacher: conformer
+checkpoint:
+  file: best_model.pt
+  directory: D:\eeg-bci-kd\results\conformer\shallowconv\phase_c\subject_01
+hardware:
+  platform: Windows-10-10.0.19045-SP0
+  python: 3.13.11
+  torch: !!python/object/new:torch.torch_version.TorchVersion
+  - 2.6.0+cu124
+  cuda: '12.4'
+  gpu: NVIDIA RTX A5000
+  gpu_memory_gb: '25.8'
+hyperparameters:
+  batch_size: 32
+  lr: 0.0001
+  epochs: 30
+  baseline_momentum: 0.9
+metrics:
+  accuracy: 0.6631944444444444
+  kappa: 0.5509259259259259
+  f1_macro: 0.6170294929566029
+  confusion_matrix:
+  - - 8
+    - 4
+    - 2
+    - 58
+  - - 1
+    - 54
+    - 8
+    - 9
+  - - 0
+    - 9
+    - 62
+    - 1
+  - - 4
+    - 1
+    - 0
+    - 67
+  val_loss: 0.8539199113845826
+  training_time_s: 4.424088001251221
+  total_epochs: 30
+training:
+  total_time_seconds: 4.42
+  total_time_human: 4.4s
+  total_epochs: 30

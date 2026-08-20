@@ -1,0 +1,256 @@
+phase: C
+phase_name: kd_rl_finetuning
+student: deepconv
+dataset: bci_comp_iv_2a
+timestamp: '2026-08-20T13:34:47.508384+00:00'
+n_subjects: 9
+aggregate:
+  accuracy:
+    mean: 0.26273148148148145
+    std: 0.02018008770157719
+  kappa:
+    mean: 0.01697530864197531
+    std: 0.026906783602102927
+  f1_macro:
+    mean: 0.1360901128192814
+    std: 0.05351250796832943
+  training_time_s:
+    mean: 4.7049620151519775
+    total: 42.3446581363678
+    total_human: 42.3s
+per_subject:
+  subject_01:
+    accuracy: 0.25
+    kappa: 0.0
+    f1_macro: 0.1
+    confusion_matrix:
+    - - 0
+      - 0
+      - 72
+      - 0
+    - - 0
+      - 0
+      - 72
+      - 0
+    - - 0
+      - 0
+      - 72
+      - 0
+    - - 0
+      - 0
+      - 72
+      - 0
+    val_loss: 7.187231349945068
+    training_time_s: 4.7664735317230225
+    total_epochs: 30
+    rl_delta: -0.1875
+    total_delta: -0.1423611111111111
+  subject_02:
+    accuracy: 0.3090277777777778
+    kappa: 0.07870370370370372
+    f1_macro: 0.24750094019324953
+    confusion_matrix:
+    - - 49
+      - 16
+      - 0
+      - 7
+    - - 30
+      - 28
+      - 0
+      - 14
+    - - 40
+      - 19
+      - 0
+      - 13
+    - - 42
+      - 18
+      - 0
+      - 12
+    val_loss: 2.1823017597198486
+    training_time_s: 4.7477827072143555
+    total_epochs: 30
+    rl_delta: -0.00347222222222221
+    total_delta: -0.00347222222222221
+  subject_03:
+    accuracy: 0.25
+    kappa: 0.0
+    f1_macro: 0.1
+    confusion_matrix:
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    val_loss: 7.490175819396972
+    training_time_s: 4.735811710357666
+    total_epochs: 30
+    rl_delta: -0.15625
+    total_delta: -0.08680555555555558
+  subject_04:
+    accuracy: 0.25
+    kappa: 0.0
+    f1_macro: 0.10027855153203342
+    confusion_matrix:
+    - - 0
+      - 1
+      - 71
+      - 0
+    - - 0
+      - 0
+      - 72
+      - 0
+    - - 0
+      - 0
+      - 72
+      - 0
+    - - 0
+      - 0
+      - 72
+      - 0
+    val_loss: 3.707488203048706
+    training_time_s: 4.704993963241577
+    total_epochs: 30
+    rl_delta: -0.13541666666666669
+    total_delta: -0.1284722222222222
+  subject_05:
+    accuracy: 0.2708333333333333
+    kappa: 0.02777777777777779
+    f1_macro: 0.18071901730014792
+    confusion_matrix:
+    - - 41
+      - 31
+      - 0
+      - 0
+    - - 35
+      - 37
+      - 0
+      - 0
+    - - 31
+      - 41
+      - 0
+      - 0
+    - - 34
+      - 38
+      - 0
+      - 0
+    val_loss: 1.862666702270508
+    training_time_s: 4.6318135261535645
+    total_epochs: 30
+    rl_delta: -0.013888888888888895
+    total_delta: -0.02083333333333337
+  subject_06:
+    accuracy: 0.25
+    kappa: 0.0
+    f1_macro: 0.1
+    confusion_matrix:
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    val_loss: 2.7934593200683593
+    training_time_s: 4.803839206695557
+    total_epochs: 30
+    rl_delta: -0.045138888888888895
+    total_delta: -0.05902777777777779
+  subject_07:
+    accuracy: 0.25
+    kappa: 0.0
+    f1_macro: 0.1
+    confusion_matrix:
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    val_loss: 4.566464900970459
+    training_time_s: 4.638530492782593
+    total_epochs: 30
+    rl_delta: -0.11458333333333331
+    total_delta: -0.0625
+  subject_08:
+    accuracy: 0.2847222222222222
+    kappa: 0.04629629629629628
+    f1_macro: 0.19603395481606847
+    confusion_matrix:
+    - - 42
+      - 29
+      - 1
+      - 0
+    - - 33
+      - 39
+      - 0
+      - 0
+    - - 41
+      - 30
+      - 1
+      - 0
+    - - 38
+      - 32
+      - 2
+      - 0
+    val_loss: 3.7014862060546876
+    training_time_s: 4.625719785690308
+    total_epochs: 30
+    rl_delta: -0.09027777777777779
+    total_delta: -0.3368055555555556
+  subject_09:
+    accuracy: 0.25
+    kappa: 0.0
+    f1_macro: 0.10027855153203342
+    confusion_matrix:
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 72
+      - 0
+      - 0
+    - - 0
+      - 71
+      - 1
+      - 0
+    val_loss: 5.3565671920776365
+    training_time_s: 4.689693212509155
+    total_epochs: 30
+    rl_delta: -0.29166666666666663
+    total_delta: -0.3819444444444444
+teacher: conformer

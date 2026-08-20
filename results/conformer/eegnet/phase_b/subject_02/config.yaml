@@ -1,0 +1,60 @@
+experiment:
+  phase: B
+  phase_name: knowledge_distillation
+  model: eegnet
+  subject_id: 2
+  dataset: bci_comp_iv_2a
+  timestamp: '2026-08-20T13:26:56.429444+00:00'
+  teacher: conformer
+checkpoint:
+  file: best_model.pt
+  directory: D:\eeg-bci-kd\results\conformer\eegnet\phase_b\subject_02
+hardware:
+  platform: Windows-10-10.0.19045-SP0
+  python: 3.13.11
+  torch: !!python/object/new:torch.torch_version.TorchVersion
+  - 2.6.0+cu124
+  cuda: '12.4'
+  gpu: NVIDIA RTX A5000
+  gpu_memory_gb: '25.8'
+hyperparameters:
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0005
+  epochs: 100
+  patience: 15
+  temperature: 4.0
+  alpha: 0.7
+  optimizer: Adam
+  scheduler: CosineAnnealingLR
+  loss: CE + KL_div
+metrics:
+  accuracy: 0.3263888888888889
+  kappa: 0.10185185185185186
+  f1_macro: 0.24148690963942387
+  confusion_matrix:
+  - - 36
+    - 1
+    - 0
+    - 35
+  - - 23
+    - 4
+    - 1
+    - 44
+  - - 29
+    - 2
+    - 1
+    - 40
+  - - 18
+    - 1
+    - 0
+    - 53
+  val_loss: 1.4418463945388793
+  best_epoch: 26
+  training_time_s: 4.886561155319214
+  total_epochs: 41
+training:
+  total_time_seconds: 4.89
+  total_time_human: 4.9s
+  total_epochs: 41
+  best_epoch: 26
