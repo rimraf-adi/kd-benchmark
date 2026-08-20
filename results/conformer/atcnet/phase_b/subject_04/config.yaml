@@ -4,7 +4,7 @@ experiment:
   model: atcnet
   subject_id: 4
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T14:04:17.168698+00:00'
+  timestamp: '2026-08-20T17:44:47.578847+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -24,37 +24,37 @@ hyperparameters:
   epochs: 100
   patience: 15
   temperature: 4.0
-  alpha: 0.7
+  base_alpha: 0.7
   optimizer: Adam
   scheduler: CosineAnnealingLR
-  loss: CE + KL_div
+  loss: Adaptive CE + KL_div
 metrics:
-  accuracy: 0.4444444444444444
-  kappa: 0.2592592592592593
-  f1_macro: 0.41994137471092835
+  accuracy: 0.5416666666666666
+  kappa: 0.38888888888888884
+  f1_macro: 0.5370706991790873
   confusion_matrix:
-  - - 21
+  - - 36
+    - 13
     - 6
-    - 4
-    - 41
-  - - 2
-    - 47
-    - 14
-    - 9
-  - - 3
-    - 43
-    - 14
-    - 12
-  - - 16
+    - 17
+  - - 4
+    - 52
+    - 13
+    - 3
+  - - 8
+    - 23
+    - 36
     - 5
-    - 5
-    - 46
-  val_loss: 1.0784434080123901
-  best_epoch: 14
-  training_time_s: 84.60807609558105
-  total_epochs: 29
+  - - 21
+    - 11
+    - 8
+    - 32
+  val_loss: 1.2293393850326537
+  best_epoch: 59
+  training_time_s: 210.63788437843323
+  total_epochs: 74
 training:
-  total_time_seconds: 84.61
-  total_time_human: 1m 25s
-  total_epochs: 29
-  best_epoch: 14
+  total_time_seconds: 210.64
+  total_time_human: 3m 31s
+  total_epochs: 74
+  best_epoch: 59

@@ -2,40 +2,40 @@ experiment:
   teacher: conformer
   student: atcnet
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T14:40:51.765155+00:00'
+  timestamp: '2026-08-20T18:28:31.779022+00:00'
 phases:
   phase_A:
     accuracy:
-      mean: 0.5895061728395061
-      std: 0.18075411815711837
+      mean: 0.6304012345679012
+      std: 0.15070414351850883
     kappa:
-      mean: 0.4526748971193416
-      std: 0.2410054908761578
+      mean: 0.507201646090535
+      std: 0.20093885802467845
     n_subjects: 9
   phase_B:
     accuracy:
-      mean: 0.5628858024691358
-      std: 0.18497850477783362
+      mean: 0.65625
+      std: 0.1510671629537938
     kappa:
-      mean: 0.4171810699588477
-      std: 0.2466380063704448
+      mean: 0.5416666666666666
+      std: 0.20142288393839175
     n_subjects: 9
   phase_C:
     accuracy:
-      mean: 0.548611111111111
-      std: 0.18537316847705024
+      mean: 0.6404320987654322
+      std: 0.14543883213991868
     kappa:
-      mean: 0.39814814814814814
-      std: 0.247164224636067
+      mean: 0.5205761316872428
+      std: 0.1939184428532249
     n_subjects: 9
 deltas:
   kd_delta:
     accuracy:
-      mean: -0.026620370370370374
-      std: 0.06326689985516874
+      mean: 0.025848765432098766
+      std: 0.04869676952311624
     description: KD Acc - Standalone Acc
   rl_delta:
     accuracy:
-      mean: -0.014274691358024671
-      std: 0.01911961681074671
+      mean: -0.015817901234567895
+      std: 0.013207749049863951
     description: KD+RL Acc - KD Acc

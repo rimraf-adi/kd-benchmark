@@ -4,7 +4,7 @@ experiment:
   model: shallowconv
   subject_id: 7
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:31:28.901454+00:00'
+  timestamp: '2026-08-20T17:08:37.185326+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -19,34 +19,35 @@ hardware:
   gpu_memory_gb: '25.8'
 hyperparameters:
   batch_size: 32
-  lr: 0.0001
+  lr: 5.0e-05
   epochs: 30
   baseline_momentum: 0.9
+  entropy_coeff: 0.01
 metrics:
-  accuracy: 0.7430555555555556
-  kappa: 0.6574074074074074
-  f1_macro: 0.7407980685485938
+  accuracy: 0.8472222222222222
+  kappa: 0.7962962962962963
+  f1_macro: 0.8476958111104452
   confusion_matrix:
-  - - 49
-    - 1
+  - - 55
     - 0
-    - 22
-  - - 0
-    - 57
+    - 1
+    - 16
+  - - 2
+    - 56
+    - 8
     - 6
-    - 9
-  - - 5
-    - 18
-    - 42
-    - 7
-  - - 5
-    - 1
-    - 0
+  - - 0
+    - 3
     - 66
-  val_loss: 0.7123058199882507
-  training_time_s: 4.693544387817383
+    - 3
+  - - 3
+    - 1
+    - 1
+    - 67
+  val_loss: 0.5487313151359559
+  training_time_s: 4.361663103103638
   total_epochs: 30
 training:
-  total_time_seconds: 4.69
-  total_time_human: 4.7s
+  total_time_seconds: 4.36
+  total_time_human: 4.4s
   total_epochs: 30

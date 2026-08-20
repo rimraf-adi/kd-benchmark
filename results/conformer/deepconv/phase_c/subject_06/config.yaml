@@ -4,7 +4,7 @@ experiment:
   model: deepconv
   subject_id: 6
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:33:49.864357+00:00'
+  timestamp: '2026-08-20T17:11:07.318497+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -19,34 +19,35 @@ hardware:
   gpu_memory_gb: '25.8'
 hyperparameters:
   batch_size: 32
-  lr: 0.0001
+  lr: 5.0e-05
   epochs: 30
   baseline_momentum: 0.9
+  entropy_coeff: 0.01
 metrics:
-  accuracy: 0.25
-  kappa: 0.0
-  f1_macro: 0.1
+  accuracy: 0.3402777777777778
+  kappa: 0.12037037037037035
+  f1_macro: 0.3068673359479128
   confusion_matrix:
-  - - 0
-    - 72
+  - - 28
+    - 15
     - 0
+    - 29
+  - - 16
+    - 25
+    - 3
+    - 28
+  - - 21
+    - 30
+    - 4
+    - 17
+  - - 10
+    - 21
     - 0
-  - - 0
-    - 72
-    - 0
-    - 0
-  - - 0
-    - 72
-    - 0
-    - 0
-  - - 0
-    - 72
-    - 0
-    - 0
-  val_loss: 2.7934593200683593
-  training_time_s: 4.803839206695557
+    - 41
+  val_loss: 1.4019422292709351
+  training_time_s: 4.6417176723480225
   total_epochs: 30
 training:
-  total_time_seconds: 4.8
-  total_time_human: 4.8s
+  total_time_seconds: 4.64
+  total_time_human: 4.6s
   total_epochs: 30

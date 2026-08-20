@@ -4,7 +4,7 @@ experiment:
   model: shallowconv
   subject_id: 3
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:30:04.548032+00:00'
+  timestamp: '2026-08-20T17:07:14.492758+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -24,37 +24,37 @@ hyperparameters:
   epochs: 100
   patience: 15
   temperature: 4.0
-  alpha: 0.7
+  base_alpha: 0.7
   optimizer: Adam
   scheduler: CosineAnnealingLR
-  loss: CE + KL_div
+  loss: Adaptive CE + KL_div
 metrics:
-  accuracy: 0.8229166666666666
-  kappa: 0.7638888888888888
-  f1_macro: 0.8164436288932664
+  accuracy: 0.8020833333333334
+  kappa: 0.7361111111111112
+  f1_macro: 0.7882010015767978
   confusion_matrix:
-  - - 42
+  - - 34
     - 8
-    - 10
     - 12
+    - 18
   - - 1
-    - 62
-    - 8
-    - 1
+    - 69
+    - 2
+    - 0
   - - 0
+    - 2
+    - 70
     - 0
-    - 72
-    - 0
-  - - 4
+  - - 10
+    - 3
     - 1
-    - 6
-    - 61
-  val_loss: 0.5693132519721985
-  best_epoch: 56
-  training_time_s: 8.051231384277344
-  total_epochs: 71
+    - 58
+  val_loss: 0.6224218010902405
+  best_epoch: 19
+  training_time_s: 3.667107105255127
+  total_epochs: 34
 training:
-  total_time_seconds: 8.05
-  total_time_human: 8.1s
-  total_epochs: 71
-  best_epoch: 56
+  total_time_seconds: 3.67
+  total_time_human: 3.7s
+  total_epochs: 34
+  best_epoch: 19

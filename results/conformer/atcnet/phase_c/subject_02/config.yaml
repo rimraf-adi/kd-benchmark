@@ -4,7 +4,7 @@ experiment:
   model: atcnet
   subject_id: 2
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:50:40.821652+00:00'
+  timestamp: '2026-08-20T17:28:26.366389+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -19,34 +19,35 @@ hardware:
   gpu_memory_gb: '25.8'
 hyperparameters:
   batch_size: 32
-  lr: 0.0001
+  lr: 5.0e-05
   epochs: 30
   baseline_momentum: 0.9
+  entropy_coeff: 0.01
 metrics:
-  accuracy: 0.2638888888888889
-  kappa: 0.01851851851851849
-  f1_macro: 0.20920426600696393
+  accuracy: 0.5173611111111112
+  kappa: 0.3564814814814815
+  f1_macro: 0.48821448282943813
   confusion_matrix:
-  - - 3
+  - - 67
+    - 2
+    - 0
+    - 3
+  - - 17
+    - 21
+    - 8
+    - 26
+  - - 14
+    - 21
+    - 19
+    - 18
+  - - 9
+    - 15
+    - 6
     - 42
-    - 25
-    - 2
-  - - 2
-    - 41
-    - 27
-    - 2
-  - - 3
-    - 39
-    - 28
-    - 2
-  - - 4
-    - 37
-    - 27
-    - 4
-  val_loss: 1.4954014062881469
-  training_time_s: 83.26760149002075
+  val_loss: 1.4809387445449829
+  training_time_s: 85.80134153366089
   total_epochs: 30
 training:
-  total_time_seconds: 83.27
-  total_time_human: 1m 23s
+  total_time_seconds: 85.8
+  total_time_human: 1m 26s
   total_epochs: 30

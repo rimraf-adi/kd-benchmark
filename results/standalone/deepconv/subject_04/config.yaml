@@ -4,7 +4,7 @@ experiment:
   model: deepconv
   subject_id: 4
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:33:12.205916+00:00'
+  timestamp: '2026-08-20T17:10:26.024769+00:00'
 checkpoint:
   file: best_model.pt
   directory: D:\eeg-bci-kd\results\standalone\deepconv\subject_04
@@ -26,32 +26,32 @@ hyperparameters:
   scheduler: CosineAnnealingLR
   loss: CrossEntropyLoss
 metrics:
-  accuracy: 0.3784722222222222
-  kappa: 0.17129629629629628
-  f1_macro: 0.31952683311809443
+  accuracy: 0.3263888888888889
+  kappa: 0.10185185185185186
+  f1_macro: 0.23062651634080206
   confusion_matrix:
-  - - 44
-    - 12
-    - 0
-    - 16
-  - - 20
-    - 47
-    - 0
-    - 5
-  - - 25
-    - 39
+  - - 0
+    - 24
+    - 46
     - 2
-    - 6
-  - - 41
-    - 14
-    - 1
-    - 16
-  val_loss: 1.3114397048950195
-  best_epoch: 3
-  training_time_s: 1.7298758029937744
-  total_epochs: 18
+  - - 0
+    - 36
+    - 36
+    - 0
+  - - 0
+    - 17
+    - 55
+    - 0
+  - - 0
+    - 33
+    - 36
+    - 3
+  val_loss: 2.209753656387329
+  best_epoch: 17
+  training_time_s: 3.0293192863464355
+  total_epochs: 32
 training:
-  total_time_seconds: 1.73
-  total_time_human: 1.7s
-  total_epochs: 18
-  best_epoch: 3
+  total_time_seconds: 3.03
+  total_time_human: 3.0s
+  total_epochs: 32
+  best_epoch: 17

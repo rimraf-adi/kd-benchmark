@@ -2,255 +2,255 @@ phase: B
 phase_name: knowledge_distillation
 student: atcnet
 dataset: bci_comp_iv_2a
-timestamp: '2026-08-20T14:40:51.738715+00:00'
+timestamp: '2026-08-20T18:28:31.757348+00:00'
 n_subjects: 9
 aggregate:
   accuracy:
-    mean: 0.5628858024691358
-    std: 0.18497850477783362
+    mean: 0.65625
+    std: 0.1510671629537938
   kappa:
-    mean: 0.4171810699588477
-    std: 0.2466380063704448
+    mean: 0.5416666666666666
+    std: 0.20142288393839175
   f1_macro:
-    mean: 0.5378454119014314
-    std: 0.1965614095904606
+    mean: 0.6460056128488662
+    std: 0.15921967862867037
   training_time_s:
-    mean: 159.9612193637424
-    total: 1439.6509742736816
-    total_human: 23m 60s
+    mean: 207.0588142077128
+    total: 1863.5293278694153
+    total_human: 31m 4s
 per_subject:
   subject_01:
-    accuracy: 0.7291666666666666
-    kappa: 0.6388888888888888
-    f1_macro: 0.7170578801990595
+    accuracy: 0.7465277777777778
+    kappa: 0.662037037037037
+    f1_macro: 0.7446335872450708
     confusion_matrix:
-    - - 29
+    - - 44
       - 8
       - 0
-      - 35
-    - - 1
-      - 57
-      - 12
-      - 2
-    - - 1
-      - 6
-      - 65
-      - 0
-    - - 9
-      - 4
-      - 0
-      - 59
-    val_loss: 0.6715514659881592
-    best_epoch: 61
-    training_time_s: 226.7217721939087
-    total_epochs: 76
-    kd_delta: -0.00347222222222221
-  subject_02:
-    accuracy: 0.2847222222222222
-    kappa: 0.04629629629629628
-    f1_macro: 0.21271665503873563
-    confusion_matrix:
-    - - 1
-      - 46
-      - 24
-      - 1
-    - - 1
-      - 49
-      - 22
-      - 0
-    - - 2
-      - 41
-      - 28
-      - 1
-    - - 3
-      - 41
-      - 24
-      - 4
-    val_loss: 1.4980490446090697
-    best_epoch: 7
-    training_time_s: 61.2681188583374
-    total_epochs: 22
-    kd_delta: -0.1736111111111111
-  subject_03:
-    accuracy: 0.7326388888888888
-    kappa: 0.6435185185185186
-    f1_macro: 0.6866556372590704
-    confusion_matrix:
-    - - 12
-      - 3
-      - 18
-      - 39
-    - - 5
-      - 61
-      - 6
-      - 0
-    - - 0
-      - 1
-      - 71
-      - 0
-    - - 4
-      - 0
-      - 1
-      - 67
-    val_loss: 0.8474669098854065
-    best_epoch: 76
-    training_time_s: 268.95506024360657
-    total_epochs: 91
-    kd_delta: -0.09027777777777779
-  subject_04:
-    accuracy: 0.4444444444444444
-    kappa: 0.2592592592592593
-    f1_macro: 0.41994137471092835
-    confusion_matrix:
-    - - 21
-      - 6
-      - 4
-      - 41
-    - - 2
-      - 47
-      - 14
-      - 9
-    - - 3
-      - 43
-      - 14
-      - 12
-    - - 16
-      - 5
-      - 5
-      - 46
-    val_loss: 1.0784434080123901
-    best_epoch: 14
-    training_time_s: 84.60807609558105
-    total_epochs: 29
-    kd_delta: -0.038194444444444475
-  subject_05:
-    accuracy: 0.3333333333333333
-    kappa: 0.11111111111111116
-    f1_macro: 0.334175215005139
-    confusion_matrix:
-    - - 30
-      - 23
-      - 5
-      - 14
-    - - 22
-      - 26
-      - 9
-      - 15
-    - - 14
-      - 27
-      - 21
-      - 10
-    - - 16
-      - 26
-      - 11
-      - 19
-    val_loss: 1.4058390378952026
-    best_epoch: 19
-    training_time_s: 101.08108878135681
-    total_epochs: 34
-    kd_delta: 0.03472222222222221
-  subject_06:
-    accuracy: 0.4097222222222222
-    kappa: 0.2129629629629629
-    f1_macro: 0.3632379364259979
-    confusion_matrix:
-    - - 30
       - 20
+    - - 2
+      - 58
+      - 12
+      - 0
+    - - 1
+      - 7
+      - 64
+      - 0
+    - - 22
       - 1
-      - 21
-    - - 9
-      - 57
-      - 4
+      - 0
+      - 49
+    val_loss: 0.6962121248245239
+    best_epoch: 51
+    training_time_s: 187.21230173110962
+    total_epochs: 66
+    kd_delta: 0.08680555555555558
+  subject_02:
+    accuracy: 0.5347222222222222
+    kappa: 0.37962962962962965
+    f1_macro: 0.5096033339974937
+    confusion_matrix:
+    - - 67
       - 2
-    - - 13
-      - 52
+      - 0
+      - 3
+    - - 17
+      - 22
+      - 9
+      - 24
+    - - 14
+      - 18
+      - 23
+      - 17
+    - - 9
+      - 14
+      - 7
+      - 42
+    val_loss: 1.4268263578414917
+    best_epoch: 55
+    training_time_s: 198.62693071365356
+    total_epochs: 70
+    kd_delta: 0.07291666666666663
+  subject_03:
+    accuracy: 0.8090277777777778
+    kappa: 0.7453703703703703
+    f1_macro: 0.8007527401676338
+    confusion_matrix:
+    - - 39
+      - 3
+      - 12
+      - 18
+    - - 3
+      - 63
+      - 5
+      - 1
+    - - 0
+      - 0
+      - 72
+      - 0
+    - - 6
       - 3
       - 4
-    - - 7
-      - 37
-      - 0
-      - 28
-    val_loss: 1.4548526525497436
-    best_epoch: 25
-    training_time_s: 118.6534366607666
-    total_epochs: 40
-    kd_delta: 0.03125
-  subject_07:
-    accuracy: 0.6006944444444444
-    kappa: 0.46759259259259256
-    f1_macro: 0.5855504514731698
+      - 59
+    val_loss: 0.6632829666137695
+    best_epoch: 60
+    training_time_s: 214.49954986572266
+    total_epochs: 75
+    kd_delta: -0.01736111111111105
+  subject_04:
+    accuracy: 0.5416666666666666
+    kappa: 0.38888888888888884
+    f1_macro: 0.5370706991790873
     confusion_matrix:
-    - - 38
-      - 0
-      - 0
-      - 34
-    - - 3
-      - 43
-      - 18
+    - - 36
+      - 13
+      - 6
+      - 17
+    - - 4
+      - 52
+      - 13
+      - 3
+    - - 8
+      - 23
+      - 36
+      - 5
+    - - 21
+      - 11
       - 8
-    - - 0
-      - 43
-      - 24
+      - 32
+    val_loss: 1.2293393850326537
+    best_epoch: 59
+    training_time_s: 210.63788437843323
+    total_epochs: 74
+    kd_delta: -0.05555555555555558
+  subject_05:
+    accuracy: 0.4618055555555556
+    kappa: 0.28240740740740744
+    f1_macro: 0.4140697558541861
+    confusion_matrix:
+    - - 7
+      - 12
+      - 20
+      - 33
+    - - 10
+      - 20
+      - 22
+      - 20
+    - - 1
+      - 8
+      - 54
+      - 9
+    - - 5
+      - 7
+      - 8
+      - 52
+    val_loss: 1.5229578018188477
+    best_epoch: 54
+    training_time_s: 195.8678102493286
+    total_epochs: 69
+    kd_delta: 0.02777777777777779
+  subject_06:
+    accuracy: 0.4305555555555556
+    kappa: 0.2407407407407407
+    f1_macro: 0.4318972940693757
+    confusion_matrix:
+    - - 34
+      - 11
+      - 6
+      - 21
+    - - 5
+      - 32
+      - 18
+      - 17
+    - - 12
+      - 18
+      - 29
+      - 13
+    - - 14
+      - 14
+      - 15
+      - 29
+    val_loss: 1.4281431436538696
+    best_epoch: 46
+    training_time_s: 173.4736864566803
+    total_epochs: 61
+    kd_delta: 0.006944444444444475
+  subject_07:
+    accuracy: 0.7881944444444444
+    kappa: 0.7175925925925926
+    f1_macro: 0.7883878290843828
+    confusion_matrix:
+    - - 49
+      - 0
+      - 0
+      - 23
+    - - 3
+      - 48
+      - 11
+      - 10
+    - - 2
+      - 3
+      - 62
       - 5
     - - 4
       - 0
       - 0
       - 68
-    val_loss: 1.009804904460907
-    best_epoch: 48
-    training_time_s: 183.5472800731659
-    total_epochs: 63
-    kd_delta: -0.00694444444444442
+    val_loss: 0.8251189053058624
+    best_epoch: 76
+    training_time_s: 258.6277174949646
+    total_epochs: 91
+    kd_delta: 0.09375
   subject_08:
-    accuracy: 0.7534722222222222
-    kappa: 0.6712962962962963
-    f1_macro: 0.7476223496962853
+    accuracy: 0.7847222222222222
+    kappa: 0.712962962962963
+    f1_macro: 0.7795784715632659
     confusion_matrix:
-    - - 48
-      - 8
-      - 8
-      - 8
-    - - 10
-      - 62
+    - - 40
+      - 6
+      - 13
+      - 13
+    - - 6
+      - 61
+      - 2
+      - 3
+    - - 7
       - 0
-      - 0
-    - - 5
-      - 0
-      - 66
+      - 61
+      - 4
+    - - 2
+      - 2
+      - 4
+      - 64
+    val_loss: 0.969762122631073
+    best_epoch: 57
+    training_time_s: 204.05398297309875
+    total_epochs: 72
+    kd_delta: -0.01736111111111116
+  subject_09:
+    accuracy: 0.8090277777777778
+    kappa: 0.7453703703703703
+    f1_macro: 0.8080568044793001
+    confusion_matrix:
+    - - 50
+      - 1
+      - 13
+      - 8
+    - - 2
+      - 64
+      - 5
       - 1
     - - 8
-      - 7
-      - 16
-      - 41
-    val_loss: 1.0691986322402953
-    best_epoch: 65
-    training_time_s: 230.34657073020935
-    total_epochs: 80
-    kd_delta: 0.01736111111111105
-  subject_09:
-    accuracy: 0.7777777777777778
-    kappa: 0.7037037037037037
-    f1_macro: 0.7736512073044969
-    confusion_matrix:
-    - - 53
       - 3
+      - 53
       - 8
-      - 8
-    - - 3
-      - 62
-      - 7
+    - - 4
       - 0
-    - - 17
-      - 4
-      - 42
-      - 9
-    - - 1
-      - 1
-      - 3
-      - 67
-    val_loss: 0.6161935448646545
-    best_epoch: 43
-    training_time_s: 164.46957063674927
-    total_epochs: 58
-    kd_delta: -0.01041666666666663
+      - 2
+      - 66
+    val_loss: 0.6570993721485138
+    best_epoch: 62
+    training_time_s: 220.52946400642395
+    total_epochs: 77
+    kd_delta: 0.03472222222222221
 teacher: conformer

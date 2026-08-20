@@ -4,7 +4,7 @@ experiment:
   model: shallowconv
   subject_id: 8
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:31:36.889653+00:00'
+  timestamp: '2026-08-20T17:08:45.563093+00:00'
 checkpoint:
   file: best_model.pt
   directory: D:\eeg-bci-kd\results\standalone\shallowconv\subject_08
@@ -26,32 +26,32 @@ hyperparameters:
   scheduler: CosineAnnealingLR
   loss: CrossEntropyLoss
 metrics:
-  accuracy: 0.6666666666666666
-  kappa: 0.5555555555555556
-  f1_macro: 0.6624846943481322
+  accuracy: 0.7569444444444444
+  kappa: 0.6759259259259259
+  f1_macro: 0.7546931491558155
   confusion_matrix:
-  - - 36
-    - 11
-    - 12
-    - 13
-  - - 17
-    - 55
-    - 0
-    - 0
-  - - 9
-    - 1
-    - 59
+  - - 42
+    - 10
     - 3
-  - - 5
-    - 8
     - 17
-    - 42
-  val_loss: 1.078852128982544
-  best_epoch: 28
-  training_time_s: 3.5717639923095703
-  total_epochs: 43
+  - - 6
+    - 60
+    - 3
+    - 3
+  - - 7
+    - 1
+    - 58
+    - 6
+  - - 5
+    - 3
+    - 6
+    - 58
+  val_loss: 0.8103457152843475
+  best_epoch: 34
+  training_time_s: 4.14095401763916
+  total_epochs: 49
 training:
-  total_time_seconds: 3.57
-  total_time_human: 3.6s
-  total_epochs: 43
-  best_epoch: 28
+  total_time_seconds: 4.14
+  total_time_human: 4.1s
+  total_epochs: 49
+  best_epoch: 34

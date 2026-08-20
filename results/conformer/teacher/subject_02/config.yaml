@@ -4,7 +4,7 @@ experiment:
   model: conformer
   subject_id: 2
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:19:45.698929+00:00'
+  timestamp: '2026-08-20T16:59:28.548809+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -30,32 +30,32 @@ hyperparameters:
   scheduler: CosineAnnealingLR
   loss: CrossEntropyLoss
 metrics:
-  accuracy: 0.3819444444444444
-  kappa: 0.17592592592592593
-  f1_macro: 0.3498885392079727
+  accuracy: 0.5763888888888888
+  kappa: 0.43518518518518523
+  f1_macro: 0.5499330844244408
   confusion_matrix:
-  - - 34
-    - 29
-    - 8
+  - - 61
     - 1
-  - - 5
-    - 52
-    - 13
-    - 2
+    - 4
+    - 6
+  - - 11
+    - 17
+    - 17
+    - 27
   - - 6
-    - 45
-    - 19
-    - 2
-  - - 7
-    - 48
-    - 12
+    - 9
+    - 31
+    - 26
+  - - 6
     - 5
-  val_loss: 2.745561981201172
-  best_epoch: 69
-  training_time_s: 25.97664976119995
-  total_epochs: 89
+    - 4
+    - 57
+  val_loss: 3.1530660152435304
+  best_epoch: 72
+  training_time_s: 25.461626291275024
+  total_epochs: 92
 training:
-  total_time_seconds: 25.98
-  total_time_human: 26.0s
-  total_epochs: 89
-  best_epoch: 69
+  total_time_seconds: 25.46
+  total_time_human: 25.5s
+  total_epochs: 92
+  best_epoch: 72

@@ -4,7 +4,7 @@ experiment:
   model: eegnet
   subject_id: 4
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:27:30.548146+00:00'
+  timestamp: '2026-08-20T17:04:47.479034+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -19,34 +19,35 @@ hardware:
   gpu_memory_gb: '25.8'
 hyperparameters:
   batch_size: 32
-  lr: 0.0001
+  lr: 5.0e-05
   epochs: 30
   baseline_momentum: 0.9
+  entropy_coeff: 0.01
 metrics:
-  accuracy: 0.3888888888888889
-  kappa: 0.18518518518518523
-  f1_macro: 0.372589046334797
+  accuracy: 0.4722222222222222
+  kappa: 0.2962962962962963
+  f1_macro: 0.46433998539128046
   confusion_matrix:
-  - - 19
-    - 23
-    - 12
-    - 18
-  - - 1
-    - 43
-    - 28
-    - 0
-  - - 2
-    - 33
-    - 36
-    - 1
-  - - 15
-    - 30
-    - 13
+  - - 45
+    - 15
+    - 2
+    - 10
+  - - 20
+    - 41
+    - 6
+    - 5
+  - - 11
     - 14
-  val_loss: 1.2129194498062135
-  training_time_s: 4.4201390743255615
+    - 32
+    - 15
+  - - 31
+    - 14
+    - 9
+    - 18
+  val_loss: 1.3159693717956542
+  training_time_s: 4.539454460144043
   total_epochs: 30
 training:
-  total_time_seconds: 4.42
-  total_time_human: 4.4s
+  total_time_seconds: 4.54
+  total_time_human: 4.5s
   total_epochs: 30

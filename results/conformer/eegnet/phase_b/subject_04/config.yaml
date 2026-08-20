@@ -4,7 +4,7 @@ experiment:
   model: eegnet
   subject_id: 4
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:27:26.098705+00:00'
+  timestamp: '2026-08-20T17:04:42.911585+00:00'
   teacher: conformer
 checkpoint:
   file: best_model.pt
@@ -24,37 +24,37 @@ hyperparameters:
   epochs: 100
   patience: 15
   temperature: 4.0
-  alpha: 0.7
+  base_alpha: 0.7
   optimizer: Adam
   scheduler: CosineAnnealingLR
-  loss: CE + KL_div
+  loss: Adaptive CE + KL_div
 metrics:
-  accuracy: 0.4166666666666667
-  kappa: 0.2222222222222222
-  f1_macro: 0.4095669988925803
+  accuracy: 0.4409722222222222
+  kappa: 0.25462962962962965
+  f1_macro: 0.4233477611003135
   confusion_matrix:
-  - - 23
-    - 8
+  - - 44
+    - 9
+    - 1
+    - 18
+  - - 22
+    - 36
     - 3
-    - 38
-  - - 7
-    - 34
-    - 24
-    - 7
-  - - 7
-    - 29
-    - 22
-    - 14
-  - - 17
-    - 10
-    - 4
-    - 41
-  val_loss: 1.3062560558319092
-  best_epoch: 8
-  training_time_s: 2.7361910343170166
-  total_epochs: 23
+    - 11
+  - - 18
+    - 11
+    - 12
+    - 31
+  - - 26
+    - 11
+    - 0
+    - 35
+  val_loss: 1.2867666244506837
+  best_epoch: 44
+  training_time_s: 6.923553466796875
+  total_epochs: 59
 training:
-  total_time_seconds: 2.74
-  total_time_human: 2.7s
-  total_epochs: 23
-  best_epoch: 8
+  total_time_seconds: 6.92
+  total_time_human: 6.9s
+  total_epochs: 59
+  best_epoch: 44

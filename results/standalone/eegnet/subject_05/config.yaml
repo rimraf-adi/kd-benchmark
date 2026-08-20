@@ -4,7 +4,7 @@ experiment:
   model: eegnet
   subject_id: 5
   dataset: bci_comp_iv_2a
-  timestamp: '2026-08-20T13:27:37.636419+00:00'
+  timestamp: '2026-08-20T17:04:55.584665+00:00'
 checkpoint:
   file: best_model.pt
   directory: D:\eeg-bci-kd\results\standalone\eegnet\subject_05
@@ -26,32 +26,32 @@ hyperparameters:
   scheduler: CosineAnnealingLR
   loss: CrossEntropyLoss
 metrics:
-  accuracy: 0.3368055555555556
-  kappa: 0.1157407407407407
-  f1_macro: 0.32120754808227947
+  accuracy: 0.4131944444444444
+  kappa: 0.21759259259259256
+  f1_macro: 0.4090500713008489
   confusion_matrix:
-  - - 13
-    - 27
-    - 9
-    - 23
-  - - 10
-    - 34
-    - 12
-    - 16
-  - - 6
-    - 28
-    - 15
-    - 23
-  - - 7
-    - 18
-    - 12
+  - - 21
+    - 25
+    - 20
+    - 6
+  - - 5
+    - 36
+    - 11
+    - 20
+  - - 9
+    - 19
     - 35
-  val_loss: 1.3629235744476318
-  best_epoch: 18
-  training_time_s: 3.018277883529663
-  total_epochs: 33
+    - 9
+  - - 9
+    - 13
+    - 23
+    - 27
+  val_loss: 1.3155220985412597
+  best_epoch: 30
+  training_time_s: 4.053571701049805
+  total_epochs: 45
 training:
-  total_time_seconds: 3.02
-  total_time_human: 3.0s
-  total_epochs: 33
-  best_epoch: 18
+  total_time_seconds: 4.05
+  total_time_human: 4.1s
+  total_epochs: 45
+  best_epoch: 30
