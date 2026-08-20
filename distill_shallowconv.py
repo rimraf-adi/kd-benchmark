@@ -2,9 +2,9 @@
 distill_shallowconv.py — Standalone KD+RL benchmark script for ShallowConvNet student.
 
 Runs all three phases sequentially:
-  Phase A: Train ShallowConvNet from scratch (standalone baseline)
-  Phase B: Knowledge distillation from EEGConformer teacher
-  Phase C: RL (REINFORCE) fine-tuning of classification head
+  Phase A: Train ShallowConvNet from scratch (standalone baseline) with CAR + Z-score
+  Phase B: Confidence-gated adaptive KD from EEGConformer teacher
+  Phase C: Action-aware REINFORCE fine-tuning with entropy regularization
 
 Uses BCI Competition IV 2a dataset (9 subjects, 4-class motor imagery).
 Each phase evaluated on the same held-out test set per subject.
@@ -77,7 +77,7 @@ CONFIG = {
         "loss": "CrossEntropyLoss",
     },
 
-    # Phase B: Knowledge Distillation
+    # Phase B: Adaptive Knowledge Distillation
     "phase_b": {
         "batch_size": 64,
         "lr": 1e-3,
@@ -85,18 +85,19 @@ CONFIG = {
         "epochs": 100,
         "patience": 15,
         "temperature": 4.0,
-        "alpha": 0.7,
+        "base_alpha": 0.7,
         "optimizer": "Adam",
         "scheduler": "CosineAnnealingLR",
-        "loss": "CE + KL_div",
+        "loss": "Adaptive CE + KL_div",
     },
 
-    # Phase C: RL Fine-Tuning (REINFORCE)
+    # Phase C: Action-Aware RL Fine-Tuning (REINFORCE)
     "phase_c": {
         "batch_size": 32,
-        "lr": 1e-4,
+        "lr": 5e-5,
         "epochs": 30,
         "baseline_momentum": 0.9,
+        "entropy_coeff": 0.01,
     },
 
     "device": "cuda" if torch.cuda.is_available() else "cpu",
@@ -114,6 +115,7 @@ def set_seed(seed: int):
 
 
 def load_subject_data(subject_id: int, config: dict) -> tuple:
+    """Load BCI Comp IV 2a data with CAR spatial filter and per-trial Z-score standardization."""
     mne.set_log_level("WARNING")
     dataset = MOABBDataset(dataset_name=config["dataset"], subject_ids=[subject_id])
 
@@ -127,7 +129,7 @@ def load_subject_data(subject_id: int, config: dict) -> tuple:
 
     windows_dataset = create_windows_from_events(
         dataset,
-        trial_start_offset_samples=int(config["tmin"] * config["sfreq"]),
+        trial_start_offset_samples=0,
         trial_stop_offset_samples=0,
         preload=True,
     )
@@ -149,6 +151,19 @@ def load_subject_data(subject_id: int, config: dict) -> tuple:
     y_train = np.array([trial[1] for trial in train_set])
     X_test = np.stack([trial[0] for trial in test_set])
     y_test = np.array([trial[1] for trial in test_set])
+
+    # 1. Common Average Referencing (CAR)
+    X_train = X_train - np.mean(X_train, axis=1, keepdims=True)
+    X_test = X_test - np.mean(X_test, axis=1, keepdims=True)
+
+    # 2. Per-trial robust Z-score standardization
+    mean_tr = np.mean(X_train, axis=-1, keepdims=True)
+    std_tr = np.std(X_train, axis=-1, keepdims=True) + 1e-6
+    X_train = (X_train - mean_tr) / std_tr
+
+    mean_te = np.mean(X_test, axis=-1, keepdims=True)
+    std_te = np.std(X_test, axis=-1, keepdims=True) + 1e-6
+    X_test = (X_test - mean_te) / std_te
 
     n_chans = X_train.shape[1]
     n_times = X_train.shape[2]
@@ -311,12 +326,21 @@ def run_phase_a(model, train_loader, test_loader, config, logger, subject_id):
     return best_state, best_metrics
 
 
-def kd_loss(student_logits, teacher_logits, labels, temperature, alpha):
+def adaptive_kd_loss(student_logits, teacher_logits, labels, temperature, base_alpha=0.7):
+    """Confidence-gated distillation loss: weights KD by teacher confidence & correctness."""
     soft_student = F.log_softmax(student_logits / temperature, dim=1)
     soft_teacher = F.softmax(teacher_logits / temperature, dim=1)
-    kl = F.kl_div(soft_student, soft_teacher, reduction="batchmean") * (temperature ** 2)
-    ce = F.cross_entropy(student_logits, labels)
-    return alpha * kl + (1 - alpha) * ce
+    kl_per_sample = F.kl_div(soft_student, soft_teacher, reduction="none").sum(dim=1) * (temperature ** 2)
+    ce_per_sample = F.cross_entropy(student_logits, labels, reduction="none")
+
+    with torch.no_grad():
+        teacher_probs = F.softmax(teacher_logits, dim=1)
+        teacher_conf, teacher_preds = teacher_probs.max(dim=1)
+        is_teacher_correct = (teacher_preds == labels).float()
+        adaptive_alpha = base_alpha * teacher_conf * is_teacher_correct
+
+    loss = adaptive_alpha * kl_per_sample + (1.0 - adaptive_alpha) * ce_per_sample
+    return loss.mean()
 
 
 def run_phase_b(student, teacher, train_loader, test_loader, config, logger, subject_id):
@@ -350,10 +374,10 @@ def run_phase_b(student, teacher, train_loader, test_loader, config, logger, sub
             with torch.no_grad():
                 teacher_logits = teacher(X_batch)
 
-            loss = kd_loss(
+            loss = adaptive_kd_loss(
                 student_logits, teacher_logits, y_batch,
                 temperature=phase_cfg["temperature"],
-                alpha=phase_cfg["alpha"],
+                base_alpha=phase_cfg["base_alpha"],
             )
             loss.backward()
             optimizer.step()
@@ -405,6 +429,7 @@ def run_phase_b(student, teacher, train_loader, test_loader, config, logger, sub
 
 
 def run_phase_c(student, teacher, train_loader, test_loader, config, logger, subject_id):
+    """Action-aware REINFORCE with entropy regularization on student classification head."""
     device = config["device"]
     phase_cfg = config["phase_c"]
     student = student.to(device)
@@ -434,6 +459,7 @@ def run_phase_c(student, teacher, train_loader, test_loader, config, logger, sub
     log_model_info(logger, f"ShallowConvNet (Phase C)", total_params, trainable_count, role="student")
 
     baseline = 0.0
+    entropy_coeff = phase_cfg.get("entropy_coeff", 0.01)
 
     t0 = log_phase_start(logger, phase="C", subject_id=subject_id, teacher_name=config["teacher_name"])
 
@@ -453,10 +479,19 @@ def run_phase_c(student, teacher, train_loader, test_loader, config, logger, sub
             with torch.no_grad():
                 teacher_logits = teacher(X_batch)
                 teacher_probs = F.softmax(teacher_logits, dim=1)
-                rewards = teacher_probs.gather(1, y_batch.unsqueeze(1)).squeeze(1)
+                teacher_target_prob = teacher_probs.gather(1, y_batch.unsqueeze(1)).squeeze(1)
+
+            # Action-aware reward: positive reward for correct action, penalize incorrect action
+            sampled_teacher_prob = teacher_probs.gather(1, actions.unsqueeze(1)).squeeze(1)
+            rewards = torch.where(
+                actions == y_batch,
+                teacher_target_prob,
+                -1.0 * (1.0 - sampled_teacher_prob)
+            )
 
             advantages = rewards - baseline
-            policy_loss = -(log_probs * advantages.detach()).mean()
+            entropy = dist.entropy().mean()
+            policy_loss = -(log_probs * advantages.detach()).mean() - entropy_coeff * entropy
 
             optimizer.zero_grad()
             policy_loss.backward()

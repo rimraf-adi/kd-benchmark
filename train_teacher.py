@@ -1,9 +1,9 @@
 """
 train_teacher.py — Train SOTA EEGConformer teacher model on BCI Competition IV 2a.
 
-Standalone script. Trains EEGConformer (~3M params, Transformer-based) on each
-subject of BNCI2014_001 (9 subjects, 4-class MI), and saves checkpoints + YAML
-configs to results/conformer/teacher/subject_XX/.
+Standalone script. Trains EEGConformer (~790K params, Transformer-based) on each
+subject of BNCI2014_001 (9 subjects, 4-class MI) with Common Average Referencing (CAR)
+and per-trial robust Z-score standardization.
 
 Usage:
     uv run python train_teacher.py
@@ -49,8 +49,8 @@ CONFIG = {
     "sfreq": 250,                       # Sampling frequency
     "l_freq": 4.0,                      # Bandpass low
     "h_freq": 38.0,                     # Bandpass high
-    "tmin": 0.0,                        # Trial start (s relative to cue)
-    "tmax": 4.0,                        # Trial end (s relative to cue)
+    "tmin": 0.0,                        # Trial start
+    "tmax": 4.0,                        # Trial end
     "batch_size": 64,
     "lr": 5e-4,
     "weight_decay": 1e-4,
@@ -71,6 +71,7 @@ def set_seed(seed: int):
 
 
 def load_subject_data(subject_id: int, config: dict) -> tuple:
+    """Load BCI Comp IV 2a data with CAR spatial filter and per-trial Z-score standardization."""
     mne.set_log_level("WARNING")
 
     dataset = MOABBDataset(
@@ -88,7 +89,7 @@ def load_subject_data(subject_id: int, config: dict) -> tuple:
 
     windows_dataset = create_windows_from_events(
         dataset,
-        trial_start_offset_samples=int(config["tmin"] * config["sfreq"]),
+        trial_start_offset_samples=0,
         trial_stop_offset_samples=0,
         preload=True,
     )
@@ -110,6 +111,19 @@ def load_subject_data(subject_id: int, config: dict) -> tuple:
     y_train = np.array([trial[1] for trial in train_set])
     X_test = np.stack([trial[0] for trial in test_set])
     y_test = np.array([trial[1] for trial in test_set])
+
+    # 1. Common Average Referencing (CAR) across 22 channels
+    X_train = X_train - np.mean(X_train, axis=1, keepdims=True)
+    X_test = X_test - np.mean(X_test, axis=1, keepdims=True)
+
+    # 2. Per-trial robust Z-score standardization across time axis
+    mean_tr = np.mean(X_train, axis=-1, keepdims=True)
+    std_tr = np.std(X_train, axis=-1, keepdims=True) + 1e-6
+    X_train = (X_train - mean_tr) / std_tr
+
+    mean_te = np.mean(X_test, axis=-1, keepdims=True)
+    std_te = np.std(X_test, axis=-1, keepdims=True) + 1e-6
+    X_test = (X_test - mean_te) / std_te
 
     n_chans = X_train.shape[1]
     n_times = X_train.shape[2]
@@ -353,9 +367,9 @@ def main():
     kappas = [r["kappa"] for r in all_subject_results.values()]
     f1s = [r["f1_macro"] for r in all_subject_results.values()]
 
-    logger.info(f"Accuracy:  {np.mean(accs):.4f} ± {np.std(accs):.4f}")
-    logger.info(f"Kappa:     {np.mean(kappas):.4f} ± {np.std(kappas):.4f}")
-    logger.info(f"F1 Macro:  {np.mean(f1s):.4f} ± {np.std(f1s):.4f}")
+    logger.info(f"Accuracy:  {np.mean(accs):.4f} +/- {np.std(accs):.4f}")
+    logger.info(f"Kappa:     {np.mean(kappas):.4f} +/- {np.std(kappas):.4f}")
+    logger.info(f"F1 Macro:  {np.mean(f1s):.4f} +/- {np.std(f1s):.4f}")
 
     summary_path = get_teacher_checkpoint_dir(CONFIG["teacher_name"]) / "teacher_summary.json"
     summary = {
