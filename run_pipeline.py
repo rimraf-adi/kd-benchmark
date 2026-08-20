@@ -109,11 +109,11 @@ def main():
     print(f"Total time: {total_time:.1f}s ({total_time/60:.1f}m)")
     print(f"Successful steps ({len(successful)}):")
     for name, script in successful:
-        print(f"  ✓ {name} ({script})")
+        print(f"  [OK] {name} ({script})")
     if failed:
         print(f"Failed steps ({len(failed)}):")
         for name, script in failed:
-            print(f"  ✗ {name} ({script})")
+            print(f"  [FAIL] {name} ({script})")
     print("#" * 80 + "\n")
 
 

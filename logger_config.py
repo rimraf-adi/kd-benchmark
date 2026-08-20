@@ -136,8 +136,10 @@ def _get_hardware_info() -> dict[str, str]:
         if torch.cuda.is_available():
             info["cuda"] = torch.version.cuda or "N/A"
             info["gpu"] = torch.cuda.get_device_name(0)
-            info["gpu_memory_gb"] = f"{torch.cuda.get_device_properties(0).total_mem / 1e9:.1f}"
-    except ImportError:
+            props = torch.cuda.get_device_properties(0)
+            total_bytes = getattr(props, "total_memory", getattr(props, "total_mem", 0))
+            info["gpu_memory_gb"] = f"{total_bytes / 1e9:.1f}"
+    except Exception:
         pass
     return info
 
@@ -433,15 +435,15 @@ class ConsoleFormatter(logging.Formatter):
     DIM = "\033[2m"
 
     ICONS = {
-        "phase_start":      "🚀",
-        "phase_end":        "✅",
-        "metric":           "📊",
-        "config":           "⚙️",
-        "checkpoint_saved": "💾",
-        "error":            "❌",
-        "summary":          "📋",
-        "model_info":       "🧠",
-        "latency":          "⏱️",
+        "phase_start":      "[START]",
+        "phase_end":        "[DONE]",
+        "metric":           "[METRIC]",
+        "config":           "[CONFIG]",
+        "checkpoint_saved": "[SAVE]",
+        "error":            "[ERROR]",
+        "summary":          "[SUMMARY]",
+        "model_info":       "[MODEL]",
+        "latency":          "[LATENCY]",
     }
 
     def format(self, record: logging.LogRecord) -> str:
@@ -452,6 +454,7 @@ class ConsoleFormatter(logging.Formatter):
 
         event_type = getattr(record, "event_type", None)
         icon = self.ICONS.get(event_type, "")
+        icon_str = f"{icon} " if icon else ""
 
         # Context tags
         phase = getattr(record, "phase", None)
@@ -468,9 +471,9 @@ class ConsoleFormatter(logging.Formatter):
         metric_value = getattr(record, "metric_value", None)
         if metric_name and metric_value is not None:
             if isinstance(metric_value, float):
-                metric_str = f" │ {metric_name}={metric_value:.4f}"
+                metric_str = f" | {metric_name}={metric_value:.4f}"
             else:
-                metric_str = f" │ {metric_name}={metric_value}"
+                metric_str = f" | {metric_name}={metric_value}"
         else:
             metric_str = ""
 
@@ -483,7 +486,7 @@ class ConsoleFormatter(logging.Formatter):
         return (
             f"{self.DIM}{ts}{reset} "
             f"{color}{record.levelname:<8}{reset} "
-            f"{icon} "
+            f"{icon_str}"
             f"{self.BOLD}{msg}{reset}"
             f"{context}{epoch_str}{metric_str}"
         )
