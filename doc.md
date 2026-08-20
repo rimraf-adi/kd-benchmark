@@ -167,33 +167,19 @@ Load pretrained teacher from HuggingFace. Fine-tune classification head on targe
 **Phase C — KD + RL Head Fine-Tuning (Proposed Method)**
 - Load best Phase B checkpoint.
 - Freeze student backbone; apply REINFORCE on classification head only.
-- **Reward**: Teacher confidence (softmax probability of correct class) per trial.
+- **Reward**: Action-aware reward function:
+  $$R(a, y) = \begin{cases} +P_{\text{teacher}}(y) & \text{if } a = y \\ -(1 - P_{\text{teacher}}(a)) & \text{if } a \neq y \end{cases}$$
+- **Entropy Regularization**: $\mathcal{L}_{\text{policy}} = -(\log \pi_\theta(a|s) \cdot (R - b)) - \beta_{\text{entropy}} \mathcal{H}(\pi_\theta)$
 - **Report**: accuracy, **RL Δ** (Phase C − Phase B).
 
 All three phases evaluate on the **same held-out test set**. Phase A results are shared across teachers (standalone training is teacher-independent).
 
 ### Why REINFORCE? (RL Algorithm Primer)
 
-REINFORCE (Williams, 1992) is the simplest policy gradient algorithm — it's the foundation that PPO and GRPO build on.
+REINFORCE (Williams, 1992) is the foundational policy gradient algorithm.
 
-**Algorithm family tree:**
-
-```
-REINFORCE (1992)               ← vanilla policy gradient, no tricks
-  └── Actor-Critic             ← adds a value baseline to reduce variance
-       └── PPO (2017)          ← clips gradient updates for stability
-            └── GRPO (2024)    ← group-relative baseline, no critic needed
-```
-
-**Core idea:** If an action led to a good reward, make it more likely. If it led to a bad reward, make it less likely.
-
-**The loss function:**
-
-$$L = -\log \pi_\theta(a|s) \cdot R$$
-
-- $\pi_\theta(a|s)$ = probability the model assigned to the action it took
-- $R$ = reward (teacher confidence on the correct class)
-- Negative sign = gradient ascent on reward
+**Action-Aware Formulation for Classification:**
+When the student samples action $a$, if $a == y_{\text{true}}$, it receives positive reinforcement proportional to the teacher's confidence on the target class. If $a \neq y_{\text{true}}$, it receives a negative penalty, ensuring policy gradients suppress incorrect predictions while expanding probability on high-confidence correct predictions.
 
 **Pseudocode for Phase C:**
 
@@ -202,20 +188,22 @@ student.backbone.requires_grad_(False)       # freeze backbone
 student.head.requires_grad_(True)            # only tune the head
 
 for trial_eeg, true_label in dataloader:
-    # Student predicts
     logits = student(trial_eeg)
     probs = softmax(logits)
-    action = sample(probs)                   # sample a class prediction
+    dist = Categorical(probs)
+    action = dist.sample()
 
-    # Teacher provides reward (frozen, no gradients)
     with torch.no_grad():
         teacher_probs = softmax(teacher(trial_eeg))
-        reward = teacher_probs[true_label]   # teacher's confidence = reward
+        teacher_target_prob = teacher_probs[true_label]
+        teacher_sampled_prob = teacher_probs[action]
 
-    # REINFORCE update
-    log_prob = log(probs[action])
-    loss = -log_prob * reward
-    loss.backward()
+    # Action-aware reward: positive on match, negative penalty on mismatch
+    reward = teacher_target_prob if action == true_label else -(1.0 - teacher_sampled_prob)
+    advantage = reward - baseline
+    
+    policy_loss = -(dist.log_prob(action) * advantage) - entropy_coeff * dist.entropy()
+    policy_loss.backward()
     optimizer.step()
 ```
 
