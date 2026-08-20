@@ -234,16 +234,35 @@ Our setting — 4-class classification, single-trial episodes, head-only fine-tu
 
 ## 10. Evaluation Metrics
 
-| Metric | Purpose | Edge Relevance |
+### Primary Metrics (Per Subject, Per Phase)
+
+| Metric | Purpose | Measurement |
 |---|---|---|
-| Classification Accuracy (%) | Primary performance measure | — |
-| Cohen's Kappa | Chance-corrected agreement | — |
-| Inference Latency (ms/trial) | Edge deployment feasibility | ✓ Critical |
-| Model Parameters (#) | Model complexity | — |
-| FLOPs | Compute cost per inference | — |
-| RAM Usage (MB) | Memory footprint on device | ✓ Critical |
-| KD Δ (%) | Accuracy gain from distillation | Novel metric |
-| RL Δ (%) | Accuracy gain from RL fine-tuning over KD | **Key novel metric** |
+| Classification Accuracy (%) | Primary performance | `correct / total` on test set |
+| Cohen's Kappa | Chance-corrected agreement | `sklearn.metrics.cohen_kappa_score` |
+| F1-Score (Macro) | Class-balanced performance | `sklearn.metrics.f1_score(average='macro')` |
+| Confusion Matrix | Per-class error analysis | `sklearn.metrics.confusion_matrix` |
+
+### Benchmark Deltas (The Novel Metrics)
+
+| Metric | Definition | What It Proves |
+|---|---|---|
+| KD Δ (%) | KD Acc − Standalone Acc | Distillation transfers knowledge |
+| RL Δ (%) | KD+RL Acc − KD Acc | RL fine-tuning adds value beyond KD |
+
+### Model Complexity
+
+| Metric | Measurement |
+|---|---|
+| Parameter Count (#) | `sum(p.numel() for p in model.parameters())` |
+| Inference Latency (ms/trial) | `torch.cuda.Event` timing, 100 warmup + 1000 averaged runs |
+| Training Time (s) per phase | Wall-clock time for Phase A, B, C separately |
+
+### Reporting Format
+
+- All metrics reported **per subject** (9 subjects for BCI Comp IV 2a).
+- Summary row: **mean ± std** across subjects.
+- All results logged as structured JSON for programmatic analysis.
 
 ---
 
