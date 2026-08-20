@@ -1,4 +1,4 @@
-# Python & Environment
+# Python & Virtual Environments
 __pycache__/
 *.py[oc]
 build/
@@ -9,13 +9,13 @@ wheels/
 .pytest_cache/
 .coverage
 
-# Raw Dataset Downloads (MNE / MOABB caches)
+# Raw Dataset Downloads
 *mne_data*
 *MNE-bnci-data*
 *.mat
 *.gdf
 
-# Binary Model Weights (Too large for Git)
+# Model Checkpoint Binaries (Ignored everywhere)
 *.pt
 *.pth
 *.ckpt
@@ -23,13 +23,6 @@ wheels/
 *.safetensors
 *.onnx
 *.h5
-
-# KEEP all logs, results, configurations, and documentation
-!logs/
-!logs/**
-!results/
-!results/**
-!*.yaml
-!*.jsonl
-!*.json
-!*.md
+**/*.pt
+**/*.pth
+**/*.ckpt
