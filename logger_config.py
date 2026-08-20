@@ -1,56 +1,402 @@
 """
-Centralized logging configuration for the EEG-BCI Knowledge Distillation benchmark.
+Centralized logging and experiment management for the EEG-BCI KD benchmark.
 
-Provides:
-  - Console logging with colored, human-readable output
-  - File logging with structured JSON lines (one JSON object per log entry)
-  - Metric-specific logging for experiment tracking
-  - Automatic directory creation for log files
-  - Per-run log files with timestamp-based naming
+Directory Structure:
+    logs/
+    ├── finetune_labram/
+    │   └── 20260820_183000.jsonl          # structured JSON lines
+    │   └── 20260820_183000.log            # human-readable log
+    ├── distill_eegnet/
+    │   └── 20260820_184000_labram.jsonl
+    │   └── 20260820_184000_labram.log
+    ...
+
+    results/
+    ├── labram/                            # teacher name
+    │   ├── teacher/                       # teacher fine-tune checkpoint
+    │   │   ├── checkpoint.pt
+    │   │   └── config.yaml
+    │   ├── eegnet/                        # student name
+    │   │   ├── phase_a/
+    │   │   │   ├── subject_01/
+    │   │   │   │   ├── best_model.pt
+    │   │   │   │   └── config.yaml        # full training config + metrics
+    │   │   │   ├── subject_02/
+    │   │   │   │   ├── best_model.pt
+    │   │   │   │   └── config.yaml
+    │   │   │   ...
+    │   │   │   └── phase_summary.yaml     # aggregated per-phase results
+    │   │   ├── phase_b/
+    │   │   │   └── ...
+    │   │   ├── phase_c/
+    │   │   │   └── ...
+    │   │   └── experiment_summary.yaml    # full student summary across phases
+    │   ├── shallowconv/
+    │   │   └── ...
+    │   ...
+    ├── eegpt/
+    │   └── ...
+    └── standalone/                        # Phase A (teacher-independent)
+        ├── eegnet/
+        │   ├── subject_01/
+        │   │   ├── best_model.pt
+        │   │   └── config.yaml
+        │   ...
+        │   └── phase_summary.yaml
+        ...
 
 Usage:
-    from logger_config import setup_logger, log_metric, log_phase_start, log_phase_end, log_experiment_config
-
-    logger = setup_logger(
-        experiment_name="distill_eegnet",
-        teacher_name="labram",
-        student_name="eegnet",
+    from logger_config import (
+        setup_logger, get_checkpoint_dir, save_checkpoint_config,
+        load_checkpoint_config, save_phase_summary, save_experiment_summary,
+        log_phase_start, log_phase_end, log_metric, log_epoch_summary,
+        log_model_info, log_latency, log_checkpoint_saved,
+        log_subject_summary, log_experiment_summary,
+        measure_inference_latency,
     )
 
-    logger.info("Starting experiment")
-    log_experiment_config(logger, config_dict)
-    log_phase_start(logger, phase="A", subject_id=1)
-    log_metric(logger, phase="A", subject_id=1, epoch=10, metric="accuracy", value=0.72)
-    log_phase_end(logger, phase="A", subject_id=1, metrics={"accuracy": 0.72, "kappa": 0.63})
+    logger = setup_logger("distill_eegnet", teacher_name="labram", student_name="eegnet")
+    t0 = log_phase_start(logger, phase="A", subject_id=1)
+    # ... training loop with log_epoch_summary() per epoch ...
+    log_phase_end(logger, phase="A", subject_id=1, metrics={...}, start_time=t0)
 """
 
 import json
 import logging
-import os
+import platform
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Constants
-# ──────────────────────────────────────────────────────────────────────────────
-
-LOG_DIR = Path(__file__).parent / "logs"
-RESULTS_DIR = Path(__file__).parent / "results"
+import yaml
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Custom JSON Formatter
+# Root Directories
+# ──────────────────────────────────────────────────────────────────────────────
+
+PROJECT_ROOT = Path(__file__).parent
+LOG_DIR = PROJECT_ROOT / "logs"
+RESULTS_DIR = PROJECT_ROOT / "results"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Directory Helpers
+# ──────────────────────────────────────────────────────────────────────────────
+
+def get_checkpoint_dir(
+    teacher_name: str,
+    student_name: str,
+    phase: str,
+    subject_id: int,
+) -> Path:
+    """
+    Get the checkpoint directory for a specific (teacher, student, phase, subject).
+
+    Phase A is teacher-independent and stored under results/standalone/.
+    Phases B and C are stored under results/<teacher>/<student>/phase_<x>/subject_<xx>/.
+
+    Returns:
+        Path to the checkpoint directory (created if it doesn't exist).
+    """
+    if phase == "A":
+        # Phase A is standalone — no teacher dependency
+        ckpt_dir = RESULTS_DIR / "standalone" / student_name / f"subject_{subject_id:02d}"
+    else:
+        ckpt_dir = (
+            RESULTS_DIR / teacher_name / student_name
+            / f"phase_{phase.lower()}" / f"subject_{subject_id:02d}"
+        )
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    return ckpt_dir
+
+
+def get_teacher_checkpoint_dir(teacher_name: str) -> Path:
+    """Get the directory for teacher fine-tuned checkpoint."""
+    ckpt_dir = RESULTS_DIR / teacher_name / "teacher"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    return ckpt_dir
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# YAML Config for Checkpoints
+# ──────────────────────────────────────────────────────────────────────────────
+
+def _get_hardware_info() -> dict[str, str]:
+    """Collect hardware info for reproducibility."""
+    info = {
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+    }
+    try:
+        import torch
+        info["torch"] = torch.__version__
+        if torch.cuda.is_available():
+            info["cuda"] = torch.version.cuda or "N/A"
+            info["gpu"] = torch.cuda.get_device_name(0)
+            info["gpu_memory_gb"] = f"{torch.cuda.get_device_properties(0).total_mem / 1e9:.1f}"
+    except ImportError:
+        pass
+    return info
+
+
+def save_checkpoint_config(
+    checkpoint_dir: Path,
+    *,
+    model_name: str,
+    phase: str,
+    subject_id: int,
+    teacher_name: str = "",
+    dataset: str = "",
+    hyperparameters: dict[str, Any] | None = None,
+    metrics: dict[str, Any] | None = None,
+    training_time_s: float | None = None,
+    epoch: int | None = None,
+    best_epoch: int | None = None,
+    checkpoint_file: str = "best_model.pt",
+    extra: dict[str, Any] | None = None,
+) -> Path:
+    """
+    Save a YAML config file alongside a model checkpoint.
+
+    Args:
+        checkpoint_dir: Directory where the checkpoint lives.
+        model_name: Architecture name (e.g., "eegnet").
+        phase: Phase identifier ("A", "B", "C", or "teacher").
+        subject_id: Subject number (0 for teacher fine-tuning).
+        teacher_name: Teacher model name.
+        dataset: Dataset name.
+        hyperparameters: Training hyperparameters dict.
+        metrics: Final evaluation metrics dict.
+        training_time_s: Total training wall-clock time.
+        epoch: Total epochs trained.
+        best_epoch: Epoch of the best checkpoint.
+        checkpoint_file: Filename of the saved checkpoint.
+        extra: Any additional metadata.
+
+    Returns:
+        Path to the saved config.yaml file.
+    """
+    phase_names = {
+        "A": "standalone_training",
+        "B": "knowledge_distillation",
+        "C": "kd_rl_finetuning",
+        "teacher": "teacher_finetuning",
+    }
+
+    config: dict[str, Any] = {
+        "experiment": {
+            "phase": phase,
+            "phase_name": phase_names.get(phase, phase),
+            "model": model_name,
+            "subject_id": subject_id,
+            "dataset": dataset,
+            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+        },
+        "checkpoint": {
+            "file": checkpoint_file,
+            "directory": str(checkpoint_dir),
+        },
+        "hardware": _get_hardware_info(),
+    }
+
+    if teacher_name:
+        config["experiment"]["teacher"] = teacher_name
+
+    if hyperparameters:
+        config["hyperparameters"] = hyperparameters
+
+    if metrics:
+        # Convert numpy types to native Python
+        clean_metrics = _clean_for_yaml(metrics)
+        config["metrics"] = clean_metrics
+
+    if training_time_s is not None:
+        config["training"] = {
+            "total_time_seconds": round(training_time_s, 2),
+            "total_time_human": _format_duration(training_time_s),
+        }
+        if epoch is not None:
+            config["training"]["total_epochs"] = epoch
+        if best_epoch is not None:
+            config["training"]["best_epoch"] = best_epoch
+
+    if extra:
+        config["extra"] = extra
+
+    config_path = checkpoint_dir / "config.yaml"
+    with open(config_path, "w", encoding="utf-8") as f:
+        yaml.dump(config, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+
+    return config_path
+
+
+def load_checkpoint_config(checkpoint_dir: Path) -> dict[str, Any]:
+    """Load a checkpoint config.yaml file."""
+    config_path = checkpoint_dir / "config.yaml"
+    with open(config_path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def save_phase_summary(
+    teacher_name: str,
+    student_name: str,
+    phase: str,
+    subject_results: dict[int, dict[str, Any]],
+    dataset: str = "",
+) -> Path:
+    """
+    Save an aggregated phase summary YAML across all subjects.
+
+    Args:
+        subject_results: {subject_id: {metric_name: value}}
+
+    Returns:
+        Path to the saved phase_summary.yaml.
+    """
+    import numpy as np
+
+    if phase == "A":
+        summary_dir = RESULTS_DIR / "standalone" / student_name
+    else:
+        summary_dir = RESULTS_DIR / teacher_name / student_name / f"phase_{phase.lower()}"
+    summary_dir.mkdir(parents=True, exist_ok=True)
+
+    # Compute aggregates
+    accs = [m["accuracy"] for m in subject_results.values() if "accuracy" in m]
+    kappas = [m["kappa"] for m in subject_results.values() if "kappa" in m]
+    f1s = [m["f1_macro"] for m in subject_results.values() if "f1_macro" in m]
+    times = [m["training_time_s"] for m in subject_results.values() if "training_time_s" in m]
+
+    summary: dict[str, Any] = {
+        "phase": phase,
+        "phase_name": {"A": "standalone_training", "B": "knowledge_distillation",
+                       "C": "kd_rl_finetuning"}.get(phase, phase),
+        "student": student_name,
+        "dataset": dataset,
+        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+        "n_subjects": len(subject_results),
+        "aggregate": {
+            "accuracy": {"mean": float(np.mean(accs)), "std": float(np.std(accs))},
+            "kappa": {"mean": float(np.mean(kappas)), "std": float(np.std(kappas))},
+        },
+        "per_subject": {
+            f"subject_{sid:02d}": _clean_for_yaml(metrics)
+            for sid, metrics in sorted(subject_results.items())
+        },
+    }
+
+    if teacher_name and phase != "A":
+        summary["teacher"] = teacher_name
+    if f1s:
+        summary["aggregate"]["f1_macro"] = {"mean": float(np.mean(f1s)), "std": float(np.std(f1s))}
+    if times:
+        summary["aggregate"]["training_time_s"] = {
+            "mean": float(np.mean(times)),
+            "total": float(np.sum(times)),
+            "total_human": _format_duration(float(np.sum(times))),
+        }
+
+    out_path = summary_dir / "phase_summary.yaml"
+    with open(out_path, "w", encoding="utf-8") as f:
+        yaml.dump(summary, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+
+    return out_path
+
+
+def save_experiment_summary(
+    teacher_name: str,
+    student_name: str,
+    all_phases: dict[str, dict[int, dict[str, Any]]],
+    dataset: str = "",
+) -> Path:
+    """
+    Save the full experiment summary YAML across all phases and subjects.
+
+    Args:
+        all_phases: {"A": {subj_id: {metrics}}, "B": {...}, "C": {...}}
+
+    Returns:
+        Path to the saved experiment_summary.yaml.
+    """
+    import numpy as np
+
+    summary_dir = RESULTS_DIR / teacher_name / student_name
+    summary_dir.mkdir(parents=True, exist_ok=True)
+
+    summary: dict[str, Any] = {
+        "experiment": {
+            "teacher": teacher_name,
+            "student": student_name,
+            "dataset": dataset,
+            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+        },
+        "phases": {},
+        "deltas": {},
+    }
+
+    for phase in sorted(all_phases.keys()):
+        subj_data = all_phases[phase]
+        accs = [m["accuracy"] for m in subj_data.values() if "accuracy" in m]
+        kappas = [m["kappa"] for m in subj_data.values() if "kappa" in m]
+        summary["phases"][f"phase_{phase}"] = {
+            "accuracy": {"mean": float(np.mean(accs)), "std": float(np.std(accs))},
+            "kappa": {"mean": float(np.mean(kappas)), "std": float(np.std(kappas))},
+            "n_subjects": len(subj_data),
+        }
+
+    # Compute deltas
+    if "A" in all_phases and "B" in all_phases:
+        common = set(all_phases["A"].keys()) & set(all_phases["B"].keys())
+        kd_deltas = [
+            all_phases["B"][s]["accuracy"] - all_phases["A"][s]["accuracy"]
+            for s in common
+        ]
+        if kd_deltas:
+            summary["deltas"]["kd_delta"] = {
+                "accuracy": {"mean": float(np.mean(kd_deltas)), "std": float(np.std(kd_deltas))},
+                "description": "KD Acc - Standalone Acc",
+            }
+
+    if "B" in all_phases and "C" in all_phases:
+        common = set(all_phases["B"].keys()) & set(all_phases["C"].keys())
+        rl_deltas = [
+            all_phases["C"][s]["accuracy"] - all_phases["B"][s]["accuracy"]
+            for s in common
+        ]
+        if rl_deltas:
+            summary["deltas"]["rl_delta"] = {
+                "accuracy": {"mean": float(np.mean(rl_deltas)), "std": float(np.std(rl_deltas))},
+                "description": "KD+RL Acc - KD Acc",
+            }
+
+    out_path = summary_dir / "experiment_summary.yaml"
+    with open(out_path, "w", encoding="utf-8") as f:
+        yaml.dump(summary, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+
+    return out_path
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# JSON Formatter (for .jsonl log files)
 # ──────────────────────────────────────────────────────────────────────────────
 
 class JSONFormatter(logging.Formatter):
     """Formats log records as JSON lines for structured, machine-readable logs."""
 
+    EXTRA_FIELDS = (
+        "experiment", "teacher", "student", "phase", "subject_id",
+        "epoch", "metric_name", "metric_value", "dataset",
+        "event_type", "duration_s", "config", "metrics",
+        "confusion_matrix", "params_count", "latency_ms",
+        "training_time_s", "trainable_params", "frozen_params",
+        "lr", "train_loss", "val_loss", "val_accuracy",
+    )
+
     def format(self, record: logging.LogRecord) -> str:
-        log_entry = {
+        log_entry: dict[str, Any] = {
             "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
@@ -60,12 +406,7 @@ class JSONFormatter(logging.Formatter):
             "line": record.lineno,
         }
 
-        # Attach any extra fields passed via `extra={}` or set on the record
-        for key in ("experiment", "teacher", "student", "phase", "subject_id",
-                     "epoch", "metric_name", "metric_value", "dataset",
-                     "event_type", "duration_s", "config", "metrics",
-                     "confusion_matrix", "params_count", "latency_ms",
-                     "training_time_s"):
+        for key in self.EXTRA_FIELDS:
             value = getattr(record, key, None)
             if value is not None:
                 log_entry[key] = value
@@ -74,7 +415,7 @@ class JSONFormatter(logging.Formatter):
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Custom Console Formatter (colored, human-readable)
+# Console Formatter (colored, human-readable)
 # ──────────────────────────────────────────────────────────────────────────────
 
 class ConsoleFormatter(logging.Formatter):
@@ -91,7 +432,6 @@ class ConsoleFormatter(logging.Formatter):
     BOLD = "\033[1m"
     DIM = "\033[2m"
 
-    # Icons for event types
     ICONS = {
         "phase_start":      "🚀",
         "phase_end":        "✅",
@@ -100,20 +440,20 @@ class ConsoleFormatter(logging.Formatter):
         "checkpoint_saved": "💾",
         "error":            "❌",
         "summary":          "📋",
+        "model_info":       "🧠",
+        "latency":          "⏱️",
     }
 
     def format(self, record: logging.LogRecord) -> str:
         color = self.COLORS.get(record.levelname, "")
         reset = self.RESET
 
-        # Timestamp
         ts = datetime.fromtimestamp(record.created).strftime("%H:%M:%S")
 
-        # Event-specific formatting
         event_type = getattr(record, "event_type", None)
         icon = self.ICONS.get(event_type, "")
 
-        # Phase / subject context
+        # Context tags
         phase = getattr(record, "phase", None)
         subject_id = getattr(record, "subject_id", None)
         context_parts = []
@@ -123,7 +463,7 @@ class ConsoleFormatter(logging.Formatter):
             context_parts.append(f"S{subject_id:02d}")
         context = f" [{'/'.join(context_parts)}]" if context_parts else ""
 
-        # Metric-specific formatting
+        # Metric inline
         metric_name = getattr(record, "metric_name", None)
         metric_value = getattr(record, "metric_value", None)
         if metric_name and metric_value is not None:
@@ -134,7 +474,7 @@ class ConsoleFormatter(logging.Formatter):
         else:
             metric_str = ""
 
-        # Epoch info
+        # Epoch tag
         epoch = getattr(record, "epoch", None)
         epoch_str = f" [epoch {epoch}]" if epoch is not None else ""
 
@@ -161,19 +501,22 @@ def setup_logger(
     console_level: int = logging.INFO,
 ) -> logging.Logger:
     """
-    Set up a logger with both console and JSON file handlers.
+    Set up a logger with console + JSON file + human-readable file handlers.
+
+    Creates log files under:
+        logs/<experiment_name>/<timestamp>[_<teacher>][_<student>].{jsonl,log}
 
     Args:
-        experiment_name: Name of the experiment (e.g., "distill_eegnet").
-        teacher_name: Name of the teacher model (e.g., "labram").
-        student_name: Name of the student model (e.g., "eegnet").
-        log_level: Minimum level for file logging (captures everything).
+        experiment_name: Script/experiment name (e.g., "distill_eegnet", "finetune_labram").
+        teacher_name: Teacher model name (e.g., "labram").
+        student_name: Student model name (e.g., "eegnet").
+        log_level: Minimum level for file logging.
         console_level: Minimum level for console output.
 
     Returns:
         Configured logger instance.
     """
-    # Create unique logger name
+    # Unique logger name
     logger_name = f"kd.{experiment_name}"
     if teacher_name:
         logger_name += f".{teacher_name}"
@@ -182,49 +525,40 @@ def setup_logger(
 
     logger = logging.getLogger(logger_name)
 
-    # Avoid duplicate handlers if setup_logger is called multiple times
+    # Prevent duplicate handlers on repeated calls
     if logger.handlers:
         return logger
 
     logger.setLevel(log_level)
     logger.propagate = False
 
-    # ── Timestamp for this run ──
-    run_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    # Run timestamp
+    run_ts = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    # ── Log directory ──
+    # Log subdirectory
     log_subdir = LOG_DIR / experiment_name
     log_subdir.mkdir(parents=True, exist_ok=True)
 
-    # ── JSON file handler (structured, machine-readable) ──
-    json_filename = f"{run_timestamp}"
+    # Filename stem
+    stem = run_ts
     if teacher_name:
-        json_filename += f"_{teacher_name}"
+        stem += f"_{teacher_name}"
     if student_name:
-        json_filename += f"_{student_name}"
-    json_filename += ".jsonl"
+        stem += f"_{student_name}"
 
-    json_handler = logging.FileHandler(
-        log_subdir / json_filename,
-        encoding="utf-8",
-    )
+    # ── JSON lines handler (.jsonl) ──
+    json_handler = logging.FileHandler(log_subdir / f"{stem}.jsonl", encoding="utf-8")
     json_handler.setLevel(log_level)
     json_handler.setFormatter(JSONFormatter())
     logger.addHandler(json_handler)
 
-    # ── Human-readable file handler ──
-    readable_filename = json_filename.replace(".jsonl", ".log")
-    readable_handler = logging.FileHandler(
-        log_subdir / readable_filename,
-        encoding="utf-8",
-    )
+    # ── Human-readable handler (.log) ──
+    readable_handler = logging.FileHandler(log_subdir / f"{stem}.log", encoding="utf-8")
     readable_handler.setLevel(log_level)
-    readable_handler.setFormatter(
-        logging.Formatter(
-            "%(asctime)s │ %(levelname)-8s │ %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
-        )
-    )
+    readable_handler.setFormatter(logging.Formatter(
+        "%(asctime)s │ %(levelname)-8s │ %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    ))
     logger.addHandler(readable_handler)
 
     # ── Console handler (colored) ──
@@ -233,7 +567,7 @@ def setup_logger(
     console_handler.setFormatter(ConsoleFormatter())
     logger.addHandler(console_handler)
 
-    # ── Initial log entry ──
+    # ── Initial entry ──
     logger.info(
         f"Logger initialized: {logger_name}",
         extra={
@@ -254,11 +588,8 @@ def setup_logger(
 def log_experiment_config(logger: logging.Logger, config: dict[str, Any]) -> None:
     """Log the full experiment configuration at the start of a run."""
     logger.info(
-        f"Experiment config: {json.dumps(config, indent=2, default=str)}",
-        extra={
-            "event_type": "config",
-            "config": config,
-        },
+        f"Experiment config:\n{yaml.dump(config, default_flow_style=False, sort_keys=False)}",
+        extra={"event_type": "config", "config": config},
     )
 
 
@@ -270,30 +601,24 @@ def log_phase_start(
     extra_info: dict[str, Any] | None = None,
 ) -> float:
     """
-    Log the start of a training phase. Returns the start timestamp for duration tracking.
-
-    Args:
-        logger: Logger instance.
-        phase: Phase identifier ("A", "B", or "C").
-        subject_id: Subject number (1-9 for BCI Comp IV 2a).
-        teacher_name: Teacher model name (relevant for Phase B/C).
-        extra_info: Additional context to log.
+    Log start of a training phase. Returns start timestamp for duration tracking.
 
     Returns:
-        Start time (use with log_phase_end to compute duration).
+        Start time (pass to log_phase_end).
     """
     phase_names = {
         "A": "Standalone Training",
         "B": "Knowledge Distillation",
         "C": "KD + RL Fine-Tuning",
+        "teacher": "Teacher Fine-Tuning",
     }
     phase_label = phase_names.get(phase, phase)
 
     msg = f"Starting {phase_label}"
-    if teacher_name and phase in ("B", "C"):
+    if teacher_name and phase in ("B", "C", "teacher"):
         msg += f" (teacher: {teacher_name})"
 
-    extras = {
+    extras: dict[str, Any] = {
         "event_type": "phase_start",
         "phase": phase,
         "subject_id": subject_id,
@@ -315,33 +640,23 @@ def log_phase_end(
     start_time: float | None = None,
     teacher_name: str = "",
 ) -> None:
-    """
-    Log the end of a training phase with all collected metrics.
-
-    Args:
-        logger: Logger instance.
-        phase: Phase identifier ("A", "B", or "C").
-        subject_id: Subject number.
-        metrics: Dictionary of all metrics for this phase.
-        start_time: Start time from log_phase_start (for duration).
-        teacher_name: Teacher model name.
-    """
+    """Log end of a training phase with collected metrics."""
     phase_names = {
         "A": "Standalone Training",
         "B": "Knowledge Distillation",
         "C": "KD + RL Fine-Tuning",
+        "teacher": "Teacher Fine-Tuning",
     }
     phase_label = phase_names.get(phase, phase)
 
     duration = time.time() - start_time if start_time else None
 
-    # Build summary string
     summary_parts = []
     for key in ("accuracy", "kappa", "f1_macro"):
         if key in metrics:
             summary_parts.append(f"{key}={metrics[key]:.4f}")
     if duration:
-        summary_parts.append(f"time={duration:.1f}s")
+        summary_parts.append(f"time={_format_duration(duration)}")
     summary = " │ ".join(summary_parts)
 
     msg = f"Completed {phase_label}: {summary}"
@@ -370,18 +685,7 @@ def log_metric(
     metric_value: float | int,
     teacher_name: str = "",
 ) -> None:
-    """
-    Log a single metric value during training (e.g., per-epoch loss/accuracy).
-
-    Args:
-        logger: Logger instance.
-        phase: Phase identifier.
-        subject_id: Subject number.
-        epoch: Current epoch number.
-        metric_name: Name of the metric (e.g., "train_loss", "val_accuracy").
-        metric_value: The metric value.
-        teacher_name: Teacher model name.
-    """
+    """Log a single metric value (e.g., per-epoch loss)."""
     extras: dict[str, Any] = {
         "event_type": "metric",
         "phase": phase,
@@ -393,10 +697,7 @@ def log_metric(
     if teacher_name:
         extras["teacher"] = teacher_name
 
-    logger.debug(
-        f"{metric_name}",
-        extra=extras,
-    )
+    logger.debug(f"{metric_name}", extra=extras)
 
 
 def log_epoch_summary(
@@ -410,7 +711,7 @@ def log_epoch_summary(
     lr: float | None = None,
     teacher_name: str = "",
 ) -> None:
-    """Log a summary of one training epoch."""
+    """Log a summary line for one training epoch."""
     parts = [f"train_loss={train_loss:.4f}"]
     if val_loss is not None:
         parts.append(f"val_loss={val_loss:.4f}")
@@ -428,7 +729,14 @@ def log_epoch_summary(
         "epoch": epoch,
         "metric_name": "epoch_summary",
         "metric_value": val_accuracy or train_loss,
+        "train_loss": train_loss,
     }
+    if val_loss is not None:
+        extras["val_loss"] = val_loss
+    if val_accuracy is not None:
+        extras["val_accuracy"] = val_accuracy
+    if lr is not None:
+        extras["lr"] = lr
     if teacher_name:
         extras["teacher"] = teacher_name
 
@@ -462,17 +770,22 @@ def log_model_info(
     role: str = "student",
 ) -> None:
     """Log model architecture information."""
-    trainable_str = ""
+    extras: dict[str, Any] = {
+        "event_type": "model_info",
+        "params_count": params_count,
+    }
+
+    parts = [f"total_params={params_count:,}"]
     if trainable_params is not None:
         frozen = params_count - trainable_params
-        trainable_str = f" │ trainable={trainable_params:,} │ frozen={frozen:,}"
+        parts.append(f"trainable={trainable_params:,}")
+        parts.append(f"frozen={frozen:,}")
+        extras["trainable_params"] = trainable_params
+        extras["frozen_params"] = frozen
 
     logger.info(
-        f"{role.capitalize()} model: {model_name} │ total_params={params_count:,}{trainable_str}",
-        extra={
-            "event_type": "config",
-            "params_count": params_count,
-        },
+        f"{role.capitalize()} model: {model_name} │ {' │ '.join(parts)}",
+        extra=extras,
     )
 
 
@@ -485,9 +798,10 @@ def log_latency(
 ) -> None:
     """Log inference latency measurement."""
     logger.info(
-        f"Inference latency: {model_name} │ {latency_ms:.3f} ms/trial │ ({warmup_runs} warmup, {timed_runs} timed)",
+        f"Inference latency: {model_name} │ {latency_ms:.3f} ms/trial "
+        f"│ ({warmup_runs} warmup, {timed_runs} timed)",
         extra={
-            "event_type": "metric",
+            "event_type": "latency",
             "metric_name": "inference_latency_ms",
             "metric_value": latency_ms,
             "latency_ms": latency_ms,
@@ -505,7 +819,7 @@ def log_subject_summary(
     Log a summary of all phases for a single subject.
 
     Args:
-        phase_results: e.g., {"A": {"accuracy": 0.65, ...}, "B": {...}, "C": {...}}
+        phase_results: {"A": {"accuracy": ..., "kappa": ..., ...}, "B": {...}, ...}
     """
     lines = [f"Subject {subject_id:02d} summary:"]
     for phase, metrics in sorted(phase_results.items()):
@@ -513,9 +827,10 @@ def log_subject_summary(
         kappa = metrics.get("kappa", 0)
         f1 = metrics.get("f1_macro", 0)
         t = metrics.get("training_time_s", 0)
-        lines.append(f"  Phase {phase}: acc={acc:.4f} │ κ={kappa:.4f} │ f1={f1:.4f} │ time={t:.1f}s")
+        lines.append(
+            f"  Phase {phase}: acc={acc:.4f} │ κ={kappa:.4f} │ f1={f1:.4f} │ time={_format_duration(t)}"
+        )
 
-    # Compute deltas if B and C exist
     if "A" in phase_results and "B" in phase_results:
         kd_delta = phase_results["B"]["accuracy"] - phase_results["A"]["accuracy"]
         lines.append(f"  KD Δ = {kd_delta:+.4f}")
@@ -523,9 +838,8 @@ def log_subject_summary(
         rl_delta = phase_results["C"]["accuracy"] - phase_results["B"]["accuracy"]
         lines.append(f"  RL Δ = {rl_delta:+.4f}")
 
-    msg = "\n".join(lines)
     logger.info(
-        msg,
+        "\n".join(lines),
         extra={
             "event_type": "summary",
             "subject_id": subject_id,
@@ -549,25 +863,20 @@ def log_experiment_summary(
     """
     import numpy as np
 
-    phases_present = set()
+    phases_present: set[str] = set()
     for subj_data in all_subjects.values():
         phases_present.update(subj_data.keys())
 
-    lines = [f"{'='*60}", f"EXPERIMENT SUMMARY: {student_name} (teacher: {teacher_name})", f"{'='*60}"]
+    sep = "=" * 60
+    lines = [sep, f"EXPERIMENT SUMMARY: {student_name} (teacher: {teacher_name})", sep]
 
     for phase in sorted(phases_present):
-        accs = [
-            all_subjects[s][phase]["accuracy"]
-            for s in all_subjects if phase in all_subjects[s]
-        ]
-        kappas = [
-            all_subjects[s][phase]["kappa"]
-            for s in all_subjects if phase in all_subjects[s]
-        ]
-        f1s = [
-            all_subjects[s][phase].get("f1_macro", 0)
-            for s in all_subjects if phase in all_subjects[s]
-        ]
+        accs = [all_subjects[s][phase]["accuracy"]
+                for s in all_subjects if phase in all_subjects[s]]
+        kappas = [all_subjects[s][phase]["kappa"]
+                  for s in all_subjects if phase in all_subjects[s]]
+        f1s = [all_subjects[s][phase].get("f1_macro", 0)
+               for s in all_subjects if phase in all_subjects[s]]
 
         lines.append(
             f"  Phase {phase}: "
@@ -576,7 +885,6 @@ def log_experiment_summary(
             f"f1={np.mean(f1s):.4f}±{np.std(f1s):.4f}"
         )
 
-    # Cross-subject deltas
     if "A" in phases_present and "B" in phases_present:
         kd_deltas = [
             all_subjects[s]["B"]["accuracy"] - all_subjects[s]["A"]["accuracy"]
@@ -591,11 +899,10 @@ def log_experiment_summary(
         ]
         lines.append(f"  RL Δ (mean): {np.mean(rl_deltas):+.4f}±{np.std(rl_deltas):.4f}")
 
-    lines.append(f"{'='*60}")
-    msg = "\n".join(lines)
+    lines.append(sep)
 
     logger.info(
-        msg,
+        "\n".join(lines),
         extra={
             "event_type": "summary",
             "teacher": teacher_name,
@@ -605,100 +912,7 @@ def log_experiment_summary(
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Results Persistence
-# ──────────────────────────────────────────────────────────────────────────────
-
-def save_results_json(
-    teacher_name: str,
-    student_name: str,
-    dataset_name: str,
-    all_subjects: dict[int, dict[str, dict[str, Any]]],
-) -> Path:
-    """
-    Save structured results to a JSON file in results/<teacher>/<student>_<dataset>.json.
-
-    Returns:
-        Path to the saved JSON file.
-    """
-    import numpy as np
-
-    out_dir = RESULTS_DIR / teacher_name
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    # Build summary stats
-    summary: dict[str, Any] = {
-        "teacher": teacher_name,
-        "student": student_name,
-        "dataset": dataset_name,
-        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
-        "per_subject": {},
-        "aggregate": {},
-    }
-
-    # Per-subject results
-    for subj_id, phases in all_subjects.items():
-        summary["per_subject"][str(subj_id)] = {}
-        for phase, metrics in phases.items():
-            # Convert numpy types to native Python for JSON serialization
-            clean_metrics = {}
-            for k, v in metrics.items():
-                if isinstance(v, np.ndarray):
-                    clean_metrics[k] = v.tolist()
-                elif isinstance(v, (np.floating, np.integer)):
-                    clean_metrics[k] = v.item()
-                else:
-                    clean_metrics[k] = v
-            summary["per_subject"][str(subj_id)][phase] = clean_metrics
-
-    # Aggregate (mean ± std)
-    phases_present = set()
-    for subj_data in all_subjects.values():
-        phases_present.update(subj_data.keys())
-
-    for phase in sorted(phases_present):
-        accs = [
-            all_subjects[s][phase]["accuracy"]
-            for s in all_subjects if phase in all_subjects[s]
-        ]
-        kappas = [
-            all_subjects[s][phase]["kappa"]
-            for s in all_subjects if phase in all_subjects[s]
-        ]
-        summary["aggregate"][phase] = {
-            "accuracy_mean": float(np.mean(accs)),
-            "accuracy_std": float(np.std(accs)),
-            "kappa_mean": float(np.mean(kappas)),
-            "kappa_std": float(np.std(kappas)),
-            "n_subjects": len(accs),
-        }
-
-    # Deltas
-    if "A" in phases_present and "B" in phases_present:
-        kd_deltas = [
-            all_subjects[s]["B"]["accuracy"] - all_subjects[s]["A"]["accuracy"]
-            for s in all_subjects if "A" in all_subjects[s] and "B" in all_subjects[s]
-        ]
-        summary["aggregate"]["kd_delta_mean"] = float(np.mean(kd_deltas))
-        summary["aggregate"]["kd_delta_std"] = float(np.std(kd_deltas))
-
-    if "B" in phases_present and "C" in phases_present:
-        rl_deltas = [
-            all_subjects[s]["C"]["accuracy"] - all_subjects[s]["B"]["accuracy"]
-            for s in all_subjects if "B" in all_subjects[s] and "C" in all_subjects[s]
-        ]
-        summary["aggregate"]["rl_delta_mean"] = float(np.mean(rl_deltas))
-        summary["aggregate"]["rl_delta_std"] = float(np.std(rl_deltas))
-
-    # Write
-    out_path = out_dir / f"{student_name}_{dataset_name}.json"
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2, default=str)
-
-    return out_path
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Latency Measurement Utility
+# Inference Latency Measurement
 # ──────────────────────────────────────────────────────────────────────────────
 
 def measure_inference_latency(
@@ -711,13 +925,6 @@ def measure_inference_latency(
     """
     Measure inference latency using CUDA events for accurate GPU timing.
 
-    Args:
-        model: PyTorch model in eval mode.
-        sample_input: A sample input tensor on the correct device.
-        warmup_runs: Number of warmup forward passes.
-        timed_runs: Number of timed forward passes.
-        device: Device string.
-
     Returns:
         Average latency in milliseconds per trial.
     """
@@ -726,13 +933,11 @@ def measure_inference_latency(
     model.eval()
     sample_input = sample_input.to(device)
 
-    # Warmup
     with torch.no_grad():
         for _ in range(warmup_runs):
             _ = model(sample_input)
 
     if device == "cuda" and torch.cuda.is_available():
-        # CUDA event-based timing (most accurate for GPU)
         torch.cuda.synchronize()
         start_event = torch.cuda.Event(enable_timing=True)
         end_event = torch.cuda.Event(enable_timing=True)
@@ -746,7 +951,6 @@ def measure_inference_latency(
 
         total_ms = start_event.elapsed_time(end_event)
     else:
-        # CPU timing fallback
         start = time.perf_counter()
         with torch.no_grad():
             for _ in range(timed_runs):
@@ -754,3 +958,39 @@ def measure_inference_latency(
         total_ms = (time.perf_counter() - start) * 1000
 
     return total_ms / timed_runs
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Internal Utilities
+# ──────────────────────────────────────────────────────────────────────────────
+
+def _clean_for_yaml(data: dict[str, Any]) -> dict[str, Any]:
+    """Convert numpy types to native Python types for YAML serialization."""
+    clean: dict[str, Any] = {}
+    for k, v in data.items():
+        try:
+            import numpy as np
+            if isinstance(v, np.ndarray):
+                clean[k] = v.tolist()
+            elif isinstance(v, (np.floating, np.integer)):
+                clean[k] = v.item()
+            elif isinstance(v, dict):
+                clean[k] = _clean_for_yaml(v)
+            else:
+                clean[k] = v
+        except ImportError:
+            clean[k] = v
+    return clean
+
+
+def _format_duration(seconds: float) -> str:
+    """Format seconds into human-readable duration string."""
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    elif seconds < 3600:
+        m, s = divmod(seconds, 60)
+        return f"{int(m)}m {s:.0f}s"
+    else:
+        h, remainder = divmod(seconds, 3600)
+        m, s = divmod(remainder, 60)
+        return f"{int(h)}h {int(m)}m {s:.0f}s"

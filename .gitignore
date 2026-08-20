@@ -8,3 +8,22 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Logs (keep dir structure, ignore generated files)
+logs/**
+!logs/.gitkeep
+!logs/**/
+
+# Results / checkpoints (keep dir structure, ignore generated files)
+results/**
+!results/.gitkeep
+!results/**/
+
+# Model checkpoints
+*.pt
+*.pth
+*.ckpt
+
+# YAML summaries (generated)
+phase_summary.yaml
+experiment_summary.yaml
