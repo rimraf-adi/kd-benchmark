@@ -1,15 +1,35 @@
-# Python-generated files
+# Python & Environment
 __pycache__/
 *.py[oc]
 build/
 dist/
 wheels/
 *.egg-info
+.venv/
+.pytest_cache/
+.coverage
 
-# Virtual environments
-.venv
+# Raw Dataset Downloads (MNE / MOABB caches)
+*mne_data*
+*MNE-bnci-data*
+*.mat
+*.gdf
 
-# Model checkpoint binaries (too large for git)
+# Binary Model Weights (Too large for Git)
 *.pt
 *.pth
 *.ckpt
+*.bin
+*.safetensors
+*.onnx
+*.h5
+
+# KEEP all logs, results, configurations, and documentation
+!logs/
+!logs/**
+!results/
+!results/**
+!*.yaml
+!*.jsonl
+!*.json
+!*.md
