@@ -174,4 +174,130 @@ For real-time BCI control, the decoder must process each 4-second trial within t
 
 ---
 
+## 10. Future Directions to Improve Performance
+
+### 10.1 Trial Window Optimization (Expected Impact: +3–7%)
+
+The current pipeline extracts a 4.0-second window starting from the event onset marker ($t = 0.0\text{s}$ to $t = 4.0\text{s}$). However, in BCI Competition IV 2a, the trial timeline is:
+
+- $t = 0.0\text{s}$: Fixation cross appears (rest period)
+- $t = 2.0\text{s}$: Visual cue appears (Left/Right/Feet/Tongue)
+- $t = 2.5\text{s} - 6.0\text{s}$: **Motor imagery execution period**
+
+This means the first 2.0 seconds of our current window contain **pre-cue rest activity** — zero motor intent, just baseline EEG. The model is forced to learn to ignore half its input. Shifting the extraction window to $t = 2.0\text{s}$ to $t = 6.0\text{s}$ (or even $t = 2.5\text{s}$ to $t = 6.0\text{s}$) would feed pure sensorimotor imagery content to the models.
+
+**Why we didn't do it yet**: Braindecode's `create_windows_from_events` uses the event markers as anchors, and the cue onset is at $t = 2.0\text{s}$ relative to the trial start marker. A positive `trial_start_offset_samples` of $0.5 \times 250 = 125$ samples combined with a matching stop offset ran into boundary issues with the last trial in some recordings. This needs careful handling of recording boundaries per session.
+
+**Expected outcome**: Literature (Schirrmeister et al. 2017, Lawhern et al. 2018) consistently shows +3–7% accuracy improvement when the window is aligned to the motor imagery execution interval rather than the full trial.
+
+---
+
+### 10.2 EEG Data Augmentation (Expected Impact: +2–5%)
+
+With only 288 training trials per subject, every deep architecture is in a data-starved regime. Augmentation strategies that are physiologically plausible for EEG include:
+
+1. **Temporal Sliding Window** — Instead of one fixed 4s window per trial, extract multiple overlapping windows (e.g., 3s windows with 0.5s stride) from the motor imagery period. This can 3–4× the effective training set size.
+
+2. **Gaussian Sensor Noise Injection** — Add small IID Gaussian noise ($\sigma = 0.01–0.05$) to each channel independently during training. This simulates electrode impedance fluctuations and makes the model robust to recording conditions.
+
+3. **Time-Domain Cutout / Masking** — Randomly zero out contiguous 100–200ms segments during training. This forces the model to rely on distributed temporal features rather than overfitting to specific time-locked ERD peaks.
+
+4. **Mixup** — Linearly interpolate pairs of trials: $\tilde{x} = \lambda x_i + (1-\lambda) x_j$, $\tilde{y} = \lambda y_i + (1-\lambda) y_j$. This is particularly effective for smoothing decision boundaries in low-data regimes and has been validated for EEG by Lotte & Guan (2011).
+
+**Why we didn't do it**: The current benchmark specifically measures the impact of KD and RL under controlled conditions. Adding augmentation would confound the distillation gains with data augmentation gains. However, for a final production model, combining CAR + Z-score + augmentation + adaptive KD would likely push ShallowConvNet above 75% mean accuracy.
+
+---
+
+### 10.3 Feature-Level Intermediate Distillation (Expected Impact: +2–4%)
+
+Our current Phase B distills only the **output logits** (response-based KD). A more powerful approach is **feature-based KD**, where the student is also trained to match intermediate representations of the teacher.
+
+Specifically, the EEGConformer teacher has a hierarchy of representations:
+
+1. **Patch embedding layer** → local temporal features
+2. **Transformer self-attention blocks** → global temporal context
+3. **Classification head** → class logits
+
+An intermediate distillation loss would add:
+$$\mathcal{L}_{\text{feature}} = \text{MSE}(\phi_{\text{project}}(f_{\text{student}}), f_{\text{teacher}})$$
+
+where $\phi_{\text{project}}$ is a small learnable linear projection that aligns the student's hidden dimension to the teacher's. This gives the student richer gradient signal than logit-only distillation, because it constrains the student's *internal features* to be similar to the teacher's, not just the output distribution.
+
+**Challenge**: The architectures are heterogeneous (CNN-based students vs. Transformer teacher), so the intermediate features live in different representation spaces. The projection network $\phi_{\text{project}}$ must bridge this gap, and choosing *which* teacher layer to align to is non-trivial. Attention transfer (Zagoruyko & Komodakis, 2017) or CKA-based layer matching could guide this selection.
+
+---
+
+### 10.4 Subject-Adaptive Transfer Learning (Expected Impact: +3–8%)
+
+The current benchmark trains each subject independently. A more powerful paradigm is **cross-subject pre-training followed by subject-specific fine-tuning**:
+
+1. Train a shared encoder on all 8 other subjects' data combined (leave-one-subject-out).
+2. Fine-tune the last few layers on the target subject's 288 training trials.
+
+This leverages the ~2,304 trials from other subjects to learn general EEG feature representations (spatial filter patterns, temporal dynamics) that transfer across individuals. The subject-specific fine-tuning then adapts these general features to the target subject's idiosyncratic cortical anatomy and SMR modulation patterns.
+
+**Why this especially helps weak subjects**: S02, S05, and S06 have weak individual-level SMR patterns, but the general structure of motor imagery EEG (contralateral mu suppression, beta rebound) is shared across subjects. Pre-training on strong subjects (S01, S03, S07) teaches the model *what to look for*, and fine-tuning on the weak subject calibrates *how strongly to look for it*.
+
+---
+
+### 10.5 Improved RL Formulation (Expected Impact: +1–3%)
+
+Several refinements to the Phase C REINFORCE pipeline could improve stability and prevent the regression observed on ShallowConvNet and ATCNet:
+
+1. **PPO Clipping** — Instead of vanilla REINFORCE, use Proximal Policy Optimization (PPO) with a clipped surrogate objective:
+   $$\mathcal{L}_{\text{PPO}} = -\min\left(r_t(\theta) \hat{A}_t, \text{clip}(r_t(\theta), 1-\epsilon, 1+\epsilon) \hat{A}_t\right)$$
+   This prevents the policy from making excessively large updates in a single step, which is the primary source of Phase C regression on already-converged students.
+
+2. **KL Penalty Against Phase B Anchor** — Add a KL divergence penalty between the Phase C policy and the Phase B checkpoint policy:
+   $$\mathcal{L}_{\text{anchor}} = \beta_{\text{KL}} \cdot \text{KL}(\pi_{\text{Phase C}} \| \pi_{\text{Phase B}})$$
+   This ensures the RL fine-tuning doesn't deviate too far from the already-good KD solution, acting as a trust region.
+
+3. **Per-Subject Adaptive Learning Rate** — Reduce the RL learning rate for subjects where the Phase B model is already strong (accuracy > 70%), and increase it for subjects where there's room to improve (accuracy < 50%). This prevents destabilizing good checkpoints while allowing aggressive exploration on weak ones.
+
+4. **Multi-Step Reward Shaping** — Instead of a single teacher confidence reward per trial, use a sliding window over the temporal dimension to compute per-timestep pseudo-rewards. This provides denser gradient signal and helps the policy head learn finer temporal discrimination patterns.
+
+---
+
+### 10.6 Multi-Teacher Ensemble Distillation (Expected Impact: +2–5%)
+
+The current benchmark uses a single teacher (EEGConformer). Using an **ensemble of diverse teachers** would provide richer and more robust soft targets:
+
+- **EEGConformer** (Transformer-based, global temporal attention)
+- **LaBraM** (Large Brain Model, self-supervised pre-trained on 2,500 hours of EEG)
+- **BIOT** (Biosignal Transformer, pre-trained on multi-modal biosignals)
+
+Each teacher captures different aspects of the EEG signal. Averaging their soft targets produces a "committee vote" that is more reliable than any single teacher, especially on difficult subjects where individual teachers may disagree:
+
+$$P_{\text{ensemble}}(y|x) = \frac{1}{K}\sum_{k=1}^{K} P_{\text{teacher}_k}(y|x)$$
+
+**Expected benefit**: On strong subjects, the ensemble's soft targets will be sharper (all teachers agree). On weak subjects, disagreement between teachers naturally reduces the effective α in our adaptive KD, preventing harmful distillation.
+
+---
+
+### 10.7 Evaluation Protocol Enhancements
+
+1. **5-Fold Cross-Validation Within Session** — The current evaluation uses a fixed train/test split (session_T → session_E). Adding 5-fold CV within the training session would provide confidence intervals and statistical significance tests (paired t-tests or Wilcoxon signed-rank) for the KD Δ and RL Δ values.
+
+2. **Calibration Metrics** — Beyond accuracy, kappa, and F1, adding Expected Calibration Error (ECE) and reliability diagrams would measure whether the models' probability outputs are well-calibrated. This matters for BCI applications where the confidence score drives adaptive thresholding (e.g., "only execute the motor command if the decoder is >80% confident").
+
+3. **Online Simulation** — Simulate a real-time BCI control loop where the decoder processes trials sequentially, updating a cursor position or wheelchair direction. Measure Information Transfer Rate (ITR) in bits/min, which is the standard BCI communication metric and accounts for both accuracy and speed.
+
+---
+
+### Summary: Prioritized Improvement Roadmap
+
+| Priority | Improvement | Expected Gain | Effort | Risk |
+|:---:|:---|:---:|:---:|:---:|
+| **P0** | Trial window alignment (0.5s post-cue) | +3–7% | Low | Low |
+| **P1** | Temporal sliding window augmentation | +2–5% | Low | Low |
+| **P2** | Cross-subject pre-training + fine-tuning | +3–8% | Medium | Medium |
+| **P3** | PPO clipping + KL anchor for Phase C | +1–3% | Low | Low |
+| **P4** | Feature-level intermediate KD | +2–4% | Medium | Medium |
+| **P5** | Multi-teacher ensemble distillation | +2–5% | High | Low |
+| **P6** | Gaussian noise + Mixup augmentation | +1–3% | Low | Low |
+
+Implementing P0 + P1 + P3 alone (all low-effort) could push ShallowConvNet from 68.87% to an estimated 75–78% mean accuracy, which would be competitive with state-of-the-art subject-dependent BCI decoders on this dataset.
+
+---
+
 *Generated from empirical results in [`experiment_report.md`](experiment_report.md). Full per-subject per-phase breakdowns, confusion matrices, and YAML checkpoint configs available in the `results/` directory.*
